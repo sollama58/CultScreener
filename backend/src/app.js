@@ -785,6 +785,8 @@ app.use('/api/curated', curatedRoutes);
 // Emerging Cults finder (read-only, public)
 app.use('/api/new-pairs', newPairRoutes);
 app.use(ADMIN_ROUTE_PREFIX, adminRoutes);
+// Read-only diagnostics for key holders (scripts, agents); 404 unless DIAGNOSTICS_API_KEY is set
+app.use('/api/diagnostics', require('./routes/diagnostics'));
 app.use('/api/sentiment', sentimentRoutes);
 app.use('/api/cultify', cultifyRoutes);
 app.use('/api/keys', apiKeyRoutes);

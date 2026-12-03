@@ -44,6 +44,10 @@ services:
       # Admin password (required for curated token management)
       - key: ADMIN_PASSWORD
         sync: false
+      # Read-only diagnostics API key (/api/diagnostics, routes/diagnostics.js): at least 32
+      # characters, e.g. `openssl rand -hex 32`. Unset, the API answers 404.
+      - key: DIAGNOSTICS_API_KEY
+        sync: false
 
       # SSL certificate verification for PostgreSQL (set to 'false' for Render's self-signed certs)
       - key: DB_SSL_REJECT_UNAUTHORIZED
@@ -332,6 +336,7 @@ databases:
 #    - HELIUS_API_KEY (required for holder analysis)
 #    - ADMIN_PASSWORD (required for curated token management)
 #    - COINGECKO_API_KEY (optional — higher rate limits)
+#    - DIAGNOSTICS_API_KEY (optional — enables the read-only /api/diagnostics API; 32+ chars)
 #
 # 1b. Deploy order: HolDEX-api before the static site. Signed wallet messages name their action
 #    (device list/unlink, API key view/rotate/revoke), and the new page's messages are refused
