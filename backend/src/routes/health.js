@@ -28,8 +28,10 @@ router.get('/', async (req, res) => {
   });
 });
 
-// GET /health/detailed - Detailed health check with dependencies (admin-only)
-router.get('/detailed', require('../middleware/validation').validateAdminSession, asyncHandler(async (req, res) => {
+// The detailed health report: every dependency check, circuit breakers, queues, memory and the
+// job queue. Served to the admin panel (/health/detailed) and to the key-protected read-only
+// diagnostics API (routes/diagnostics.js). Reads only; never throws.
+async function buildDetailedHealth() {
   const health = {
     status: 'ok',
     timestamp: new Date().toISOString(),
@@ -194,9 +196,13 @@ router.get('/detailed', require('../middleware/validation').validateAdminSession
     has_redis_url: !!process.env.REDIS_URL
   };
 
-  // Set status code based on health
-  const statusCode = health.status === 'ok' ? 200 : 503;
-  res.status(statusCode).json(health);
+  return health;
+}
+
+// GET /health/detailed - Detailed health check with dependencies (admin-only)
+router.get('/detailed', require('../middleware/validation').validateAdminSession, asyncHandler(async (req, res) => {
+  const health = await buildDetailedHealth();
+  res.status(health.status === 'ok' ? 200 : 503).json(health);
 }));
 
 // GET /health/ready - Readiness probe (for k8s/render)
@@ -258,3 +264,4 @@ router.get('/stats', statsLimiter, asyncHandler(async (req, res) => {
 }));
 
 module.exports = router;
+module.exports.buildDetailedHealth = buildDetailedHealth;
