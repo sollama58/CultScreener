@@ -101,7 +101,9 @@
 // api.js v20, mainViewTabs.js v4, home.css v6.
 // v96: lite page for New Pairs tokens - new pair.html, js/pairDetail.js, css/pair.css;
 // token.html sends a New Pairs mint there - api.js v21, tokenDetail.js v41.
-const CACHE_VERSION = 'holdex-v97';
+// v98: vs SOL share image redrawn on a canvas, with a Top 3 / Top 10 toggle - new
+// js/versusShot.js, versus.js v21, home.css v7.
+const CACHE_VERSION = 'holdex-v98';
 // v86: token page keeps '--' for market data a price-only retry can't fill, and Circulating
 // subtracts locked and burn-wallet supply - tokenDetail.js v36.
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
@@ -113,7 +115,7 @@ const API_CACHE = `${CACHE_VERSION}-api`;
 // always get fresh markup (which references versioned ?v=N asset URLs).
 const APP_SHELL = [
   '/css/styles.css?v=29',
-  '/css/home.css?v=6',
+  '/css/home.css?v=7',
   '/css/token.css?v=11',
   '/css/pair.css?v=1',
   '/js/config.js?v=5',
@@ -124,10 +126,11 @@ const APP_SHELL = [
   '/js/conviction.js?v=23',
   '/js/tech.js?v=7',
   '/js/emerging.js?v=7',
-  '/js/versus.js?v=20',
+  '/js/versus.js?v=21',
   '/js/mainViewTabs.js?v=5',
   '/js/newPairs.js?v=3',
   '/js/pairDetail.js?v=1',
+  '/js/versusShot.js?v=1',
   '/js/kotpShot.js?v=3',
   '/js/kotp.js?v=8',
   '/js/tokenDetail.js?v=41',
