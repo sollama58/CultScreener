@@ -94,3 +94,16 @@ test('the vs SOL top 3 ignores the table sort', () => {
     assert.deepStrictEqual(v._getTop3().map(t => t.mintAddress), ['C', 'D', 'A'], `${field} ${dir}`);
   }
 });
+
+test('the vs SOL share list takes up to ten, best first, skipping tokens with no change', () => {
+  const { ctx } = load(() => ({ tokens: [], total: 0 }));
+  const v = ctx.versusPage;
+  v.benchmarks = { sol: { priceChange24h: 2 }, btc: null };
+  v.tokens = Array.from({ length: 14 }, (_, i) => ({ mintAddress: `M${i}`, priceChange24h: i === 13 ? null : i * 3 }));
+  v._sortField = 'mcap';
+  const top = v._getTop(10);
+  assert.strictEqual(top.length, 10);
+  assert.deepStrictEqual(top.slice(0, 3).map(t => t.mintAddress), ['M12', 'M11', 'M10']);
+  assert.strictEqual(top[0]._vsSol, 34);
+  assert.deepStrictEqual(v._getTop3().map(t => t.mintAddress), ['M12', 'M11', 'M10']);
+});

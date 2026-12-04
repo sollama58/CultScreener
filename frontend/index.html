@@ -36,7 +36,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="css/styles.css?v=29">
-  <link rel="stylesheet" href="css/home.css?v=6">
+  <link rel="stylesheet" href="css/home.css?v=7">
 
   <!-- Preload critical scripts so the browser fetches them during HTML parsing -->
   <link rel="preload" href="js/config.js?v=5" as="script">
@@ -416,8 +416,6 @@
 
     <!-- Off-screen share card — populated by performancePage.share() before html2canvas capture -->
     <div id="perf-share-graphic"></div>
-    <!-- Off-screen versus share card — populated by versusPage.share() before html2canvas capture -->
-    <div id="versus-share-graphic"></div>
 
     <!-- vs SOL/BTC View -->
     <section id="view-versus" class="community-section conviction-section terminal-section" style="display:none;" role="tabpanel" aria-labelledby="tab-versus">
@@ -441,13 +439,13 @@
           <span class="terminal-dot"></span>
           <span id="versus-status-text">CONNECTING...</span>
         </div>
-        <button class="perf-share-btn" id="versus-share-btn">
+        <button type="button" class="perf-share-btn" id="versus-share-btn" aria-haspopup="dialog" title="Share an image of the Top 3 or Top 10 vs SOL">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/>
             <polyline points="16 6 12 2 8 6"/>
             <line x1="12" y1="2" x2="12" y2="15"/>
           </svg>
-          Share Top 3
+          Share
         </button>
       </div>
 
@@ -501,10 +499,11 @@
   <script src="js/emerging.js?v=7"></script>
   <script src="js/newPairs.js?v=3"></script>
   <script src="js/performance.js?v=31"></script>
-  <script src="js/versus.js?v=20"></script>
+  <script src="js/versus.js?v=21"></script>
   <script src="js/mainViewTabs.js?v=5"></script>
   <script src="js/pwa.js?v=3"></script>
   <script src="js/chartShot.js?v=6"></script>
+  <script src="js/versusShot.js?v=1"></script>
   <script src="js/kotpShot.js?v=3"></script>
   <script src="js/kotp.js?v=8"></script>
 </body>

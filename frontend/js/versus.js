@@ -1,4 +1,4 @@
-/* global api, apiCache, utils, tokenTable */
+/* global api, apiCache, utils, tokenTable, chartShot, versusShot */
 
 const versusPage = {
   tokens: [],
@@ -227,11 +227,15 @@ const versusPage = {
   // The three best performers against SOL, whatever column the table is sorted by. The podium
   // and the share image used to take the table's order, so after a re-sort they put the medals
   // on the worst performers or the biggest market caps.
-  _getTop3() {
+  _getTop(n) {
     return this._getSorted(null)
       .filter(t => t._vsSol != null)
       .sort((a, b) => b._vsSol - a._vsSol)
-      .slice(0, 3);
+      .slice(0, n);
+  },
+
+  _getTop3() {
+    return this._getTop(3);
   },
 
   renderPodium() {
@@ -333,233 +337,118 @@ const versusPage = {
   },
 
 
-  async share() {
-    const btn = document.getElementById('versus-share-btn');
-    if (btn) { btn.disabled = true; btn.textContent = 'Capturing…'; }
-
-    try {
-      if (typeof html2canvas === 'undefined') {
-        await Promise.race([
-          new Promise((resolve, reject) => {
-            const s = document.createElement('script');
-            s.src = 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';
-            s.integrity = 'sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H';
-            s.crossOrigin = 'anonymous';
-            s.onload = resolve;
-            s.onerror = () => reject(new Error('Failed to load screenshot library'));
-            document.head.appendChild(s);
-          }),
-          new Promise((_, reject) => setTimeout(() => reject(new Error('Timeout')), 8000))
-        ]);
-      }
-
-      const top3 = this._getTop3();
-      if (top3.length === 0) {
-        if (typeof toast !== 'undefined') toast.error('No data to share yet');
-        return;
-      }
-
-      await this._buildShareGraphic(top3);
-
-      const graphic = document.getElementById('versus-share-graphic');
-      const canvas = await html2canvas(graphic, {
-        backgroundColor: '#0d0e11',
-        scale: 2,
-        logging: false,
-      });
-
-      const blob = await new Promise((resolve, reject) => {
-        canvas.toBlob(b => b ? resolve(b) : reject(new Error('Canvas toBlob failed')), 'image/png');
-      });
-
-      const filename = 'HolDEX-vs-sol-top3.png';
-
-      if (navigator.share && navigator.canShare) {
-        const file = new File([blob], filename, { type: 'image/png' });
-        if (navigator.canShare({ files: [file] })) {
-          await navigator.share({ files: [file], title: 'HolDEX — Top 3 vs SOL' });
-          return;
-        }
-      }
-
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
-
-      if (typeof toast !== 'undefined') toast.success('Screenshot saved!');
-    } catch (err) {
-      console.error('[versusPage] share error:', err);
-      if (typeof toast !== 'undefined') toast.error('Screenshot failed — try again');
-    } finally {
-      if (btn) {
-        btn.disabled = false;
-        btn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg> Share Top 3`;
-      }
+  // The share dialog: a preview of the image, Top 3 or Top 10, and copy, download and native
+  // share (phones). Drawn by versusShot.js in the same dialog as the King of the Pill share.
+  share() {
+    if (typeof versusShot === 'undefined' || typeof chartShot === 'undefined') return;
+    const ranked = this._getTop(10);
+    if (ranked.length === 0) {
+      if (typeof toast !== 'undefined') toast.error('No data to share yet');
+      return;
     }
-  },
+    const opener = document.getElementById('versus-share-btn');
+    const MODE_KEY = 'holdex.versusShareMode';
+    // Top 10 only once there are more than three to show
+    const canTen = ranked.length > 3;
+    let n = 3;
+    try { if (canTen && localStorage.getItem(MODE_KEY) === '10') n = 10; } catch { /* private mode */ }
+    let canFiles = false;
+    try {
+      canFiles = !!(navigator.canShare && typeof File !== 'undefined' &&
+        navigator.canShare({ files: [new File([''], 'v.png', { type: 'image/png' })] }));
+    } catch { canFiles = false; }
+    const SHARE_ICON = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>';
 
-  async _buildShareGraphic(top3) {
-    const graphic = document.getElementById('versus-share-graphic');
-    if (!graphic) return;
+    const overlay = document.createElement('div');
+    overlay.className = 'kotp-share-overlay';
+    overlay.innerHTML = `
+      <div class="kotp-share-panel vs-share-panel" role="dialog" aria-modal="true" aria-labelledby="vs-share-title">
+        <div class="kotp-share-head">
+          <h2 id="vs-share-title">Share the top performers vs SOL</h2>
+          <button type="button" class="kotp-share-close" aria-label="Close">&times;</button>
+        </div>
+        ${canTen ? `
+        <div class="kotp-share-toggle" role="group" aria-label="How many tokens the image shows">
+          <button type="button" data-n="3">Top 3</button>
+          <button type="button" data-n="10">Top ${Math.min(10, ranked.length)}</button>
+        </div>` : ''}
+        <div class="kotp-share-preview" aria-live="polite"><span class="kotp-share-loading">Drawing the image…</span></div>
+        <div class="kotp-share-actions">
+          <button type="button" class="kotp-share-action primary" data-act="copy">${chartShot.ICONS.copy}<span>Copy image</span></button>
+          <button type="button" class="kotp-share-action" data-act="download">${chartShot.ICONS.download}<span>Download</span></button>
+          ${canFiles ? `<button type="button" class="kotp-share-action" data-act="native">${SHARE_ICON}<span>Share…</span></button>` : ''}
+        </div>
+      </div>`;
+    document.body.appendChild(overlay);
+    document.body.classList.add('kotp-share-open');
 
-    const now = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    const preview = overlay.querySelector('.kotp-share-preview');
+    const who = { name: 'vs SOL' };
+    let canvas = null;
+    let drawing = null;
+    let seq = 0;
 
-    const logoDataUris = await Promise.all(
-      top3.map(t => this._logoToDataUri(t.logoUri || t.logoURI || '', t.symbol))
-    );
+    const draw = () => {
+      const mine = ++seq;
+      overlay.querySelectorAll('[data-n]').forEach(b => b.setAttribute('aria-pressed', String(Number(b.dataset.n) === n)));
+      drawing = versusShot.render(ranked, this.benchmarks, n).then(c => {
+        if (mine !== seq) return c;
+        canvas = c;
+        c.className = 'kotp-share-canvas';
+        c.setAttribute('role', 'img');
+        c.setAttribute('aria-label', `Top ${Math.min(n, ranked.length)} tokens against SOL over 24 hours`);
+        preview.innerHTML = '';
+        preview.appendChild(c);
+        return c;
+      });
+      return drawing;
+    };
+    // The blob for the image on screen (the drawing in flight when the toggle just moved)
+    const make = () => drawing.then(c => versusShot.toBlob(c || canvas));
+    const kind = () => `top${n}`;
 
-    const fmtPct = (v) => {
-      if (v == null) return '--';
-      const sign = v >= 0 ? '+' : '';
-      return `${sign}${v.toFixed(2)}%`;
+    const onKey = (e) => { if (e.key === 'Escape') close(); };
+    const close = () => {
+      document.removeEventListener('keydown', onKey);
+      overlay.remove();
+      document.body.classList.remove('kotp-share-open');
+      if (opener) opener.focus();
     };
 
-    const solPct = this.benchmarks.sol?.priceChange24h;
-    const btcPct = this.benchmarks.btc?.priceChange24h;
-    const solPrice = this.benchmarks.sol?.price;
-    const btcPrice = this.benchmarks.btc?.price;
-
-    const benchHtml = `
-      <div class="vsg-benchmarks">
-        <div class="vsg-bench-pill">
-          <span class="vsg-bench-name">SOL</span>
-          <span class="vsg-bench-price">${solPrice != null ? '$' + solPrice.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '--'}</span>
-          <span class="vsg-bench-chg ${solPct == null ? '' : solPct >= 0 ? 'pos' : 'neg'}">${solPct != null ? fmtPct(solPct) : '--'} 24h</span>
-        </div>
-        <div class="vsg-bench-pill">
-          <span class="vsg-bench-name">BTC</span>
-          <span class="vsg-bench-price">${btcPrice != null ? '$' + btcPrice.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 }) : '--'}</span>
-          <span class="vsg-bench-chg ${btcPct == null ? '' : btcPct >= 0 ? 'pos' : 'neg'}">${btcPct != null ? fmtPct(btcPct) : '--'} 24h</span>
-        </div>
-      </div>
-    `;
-
-    const medals = ['🥇', '🥈', '🥉'];
-    const cardClass = ['gold', 'silver', 'bronze'];
-    // Visual podium order: 2nd | 1st | 3rd — build slots then drop any undefined slots
-    const slots = [
-      { token: top3[1], logo: logoDataUris[1], medal: medals[1], cls: cardClass[1] },
-      { token: top3[0], logo: logoDataUris[0], medal: medals[0], cls: cardClass[0] },
-      { token: top3[2], logo: logoDataUris[2], medal: medals[2], cls: cardClass[2] },
-    ].filter(s => s.token != null);
-
-    const cardsHtml = slots.map(({ token, logo, medal, cls }) => {
-      const vsSol = token._vsSol;
-      const rawChg = token.priceChange24h;
-      // Token metadata is set by whoever deployed the token: escape it fully, since the symbol
-      // also lands inside an attribute. Cut the name before escaping so no entity is split.
-      const safeName = utils.escapeHtml((token.name || token.symbol || '').slice(0, 14));
-      const safeSym = utils.escapeHtml(token.symbol || '');
-      return `
-        <div class="vsg-card ${cls}">
-          <div class="vsg-medal">${medal}</div>
-          <img class="vsg-logo-img" src="${utils.escapeHtml(logo || '')}" alt="${safeSym}">
-          <span class="vsg-token-name">${safeName}</span>
-          <span class="vsg-token-symbol">${safeSym}</span>
-          <span class="vsg-vs-sol ${vsSol >= 0 ? 'pos' : 'neg'}">${fmtPct(vsSol)}</span>
-          <span class="vsg-vs-sol-label">vs SOL</span>
-          <span class="vsg-raw-chg">${rawChg != null ? fmtPct(rawChg) + ' 24h' : '--'}</span>
-        </div>
-      `;
-    }).join('');
-
-    graphic.innerHTML = `
-      <div class="vsg-header">
-        <div>
-          <div class="vsg-logo">Hol<span>DEX</span></div>
-          <div class="vsg-subtitle">Top 3 Performers vs SOL</div>
-          <div class="vsg-powered-by">holdex.live</div>
-        </div>
-        <div class="vsg-date">${now}</div>
-      </div>
-      ${benchHtml}
-      <div class="vsg-podium-area">${cardsHtml}</div>
-      <div class="vsg-footer">
-        <span class="vsg-url" style="margin-left:auto;">holdex.live</span>
-      </div>
-    `;
-
-    const domImgs = [...graphic.querySelectorAll('img')];
-    if (domImgs.length) {
-      await Promise.all(domImgs.map(img =>
-        img.complete ? Promise.resolve() :
-        new Promise(resolve => {
-          img.addEventListener('load',  resolve, { once: true });
-          img.addEventListener('error', resolve, { once: true });
-          setTimeout(resolve, 2000);
-        })
-      ));
-    }
-  },
-
-  async _logoToDataUri(url, symbol) {
-    const avatar = this._letterAvatar(symbol);
-    if (!url) return avatar;
-
-    const proxied = utils.proxyImageUrl(url);
-    if (!proxied) return avatar;
-
-    return new Promise((resolve) => {
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-
-      const timer = setTimeout(() => {
-        img.onload = img.onerror = null;
-        resolve(avatar);
-      }, 6000);
-
-      img.onload = () => {
-        clearTimeout(timer);
-        try {
-          const c = document.createElement('canvas');
-          c.width = 36; c.height = 36;
-          const ctx = c.getContext('2d');
-          ctx.beginPath();
-          ctx.arc(18, 18, 18, 0, Math.PI * 2);
-          ctx.clip();
-          ctx.drawImage(img, 0, 0, 36, 36);
-          resolve(c.toDataURL('image/png'));
-        } catch (_) {
-          resolve(avatar);
-        }
-      };
-
-      // One quick retry inside the timeout above, for a passing proxy failure (a 429 or a cold
-      // cache timing out upstream); see utils.handleImageError.
-      let retried = false;
-      img.onerror = () => {
-        if (!retried && proxied && proxied.includes('/api/image-proxy')) {
-          retried = true;
-          setTimeout(() => { img.src = `${proxied}&retry=1`; }, 1000);
-          return;
-        }
-        clearTimeout(timer);
-        resolve(avatar);
-      };
-      img.src = proxied;
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) return close();
+      const t = e.target.closest('button');
+      if (!t) return;
+      if (t.classList.contains('kotp-share-close')) return close();
+      if (t.dataset.n && Number(t.dataset.n) !== n) {
+        n = Number(t.dataset.n);
+        try { localStorage.setItem(MODE_KEY, String(n)); } catch { /* private mode */ }
+        draw().catch(fail);
+        return;
+      }
+      const what = 'vs SOL image';
+      if (t.dataset.act === 'copy') chartShot.copy(make, kind(), { what, token: who });
+      else if (t.dataset.act === 'download') chartShot.download(make, kind(), { what, token: who });
+      else if (t.dataset.act === 'native') {
+        make().then(blob => {
+          const file = new File([blob], chartShot.filename(kind(), who), { type: 'image/png' });
+          return navigator.share({ files: [file], title: `HolDEX: Top ${n} vs SOL`, url: 'https://holdex.live' });
+        }).catch(err => {
+          if (err && err.name === 'AbortError') return;
+          console.warn('[versusPage] share failed:', err && err.message);
+          if (typeof toast !== 'undefined') toast.error('Could not share the image');
+        });
+      }
     });
-  },
+    document.addEventListener('keydown', onKey);
 
-  _letterAvatar(symbol) {
-    const s = (symbol || '?').charAt(0).toUpperCase();
-    const c = document.createElement('canvas');
-    c.width = 36; c.height = 36;
-    const ctx = c.getContext('2d');
-    ctx.beginPath();
-    ctx.arc(18, 18, 18, 0, Math.PI * 2);
-    ctx.fillStyle = '#1a1c22';
-    ctx.fill();
-    ctx.fillStyle = '#c4825f';
-    ctx.font = 'bold 16px Inter, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(s, 18, 19);
-    return c.toDataURL('image/png');
+    function fail(err) {
+      console.warn('[versusPage] share image failed:', err);
+      preview.innerHTML = '<span class="kotp-share-loading">Could not draw the image</span>';
+    }
+    draw().catch(fail);
+    const first = overlay.querySelector(`[data-n="${n}"]`) || overlay.querySelector('[data-act="copy"]');
+    if (first) first.focus();
   },
 };
 
