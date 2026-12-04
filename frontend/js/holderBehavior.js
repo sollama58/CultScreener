@@ -1015,7 +1015,7 @@
 
     function getMint() {
       return (typeof tokenDetail !== 'undefined' && tokenDetail.mint) ||
-             new URLSearchParams(window.location.search).get('mint');
+             utils.getUrlParam('mint');
     }
 
     analyzeBtn.addEventListener('click', () => {

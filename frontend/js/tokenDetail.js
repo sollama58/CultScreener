@@ -28,6 +28,7 @@ const tokenDetail = {
       return;
     }
 
+    this.useShareableUrl();
     this.bindEvents();
 
     // Fire off pool and social fetches immediately — they only need this.mint,
@@ -456,6 +457,26 @@ const tokenDetail = {
     }
   },
 
+  // Shows the page's address as holdex.live/share/<mint>, so a link copied from the address bar
+  // (or shared from a phone's browser menu) unfurls with this token's name, logo and stats.
+  // token.html is a static file, and X, Telegram and Discord never run its scripts, so its own
+  // tags can only ever be the site's banner. /share/<mint> is rendered by the API with the
+  // token's tags (the static site rewrites /share/* there) and sends people back here.
+  // Only on holdex.live: elsewhere (local dev, the onrender.com address) there is no /share
+  // rewrite, so a reload of that address would not find the page. token.html's
+  // <base href="/"> keeps its relative links and scripts working under /share/.
+  useShareableUrl() {
+    if (!/^(www\.)?holdex\.live$/.test(window.location.hostname)) return;
+    if (!/^\/token(\.html)?$/.test(window.location.pathname)) return;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      params.delete('mint');
+      const rest = params.toString();
+      history.replaceState(history.state, '',
+        `/share/${encodeURIComponent(this.mint)}${rest ? '?' + rest : ''}${window.location.hash}`);
+    } catch (_) { /* the address stays token.html?mint=..., which still works */ }
+  },
+
   // Update OG meta tags for social media previews (JS-capable crawlers)
   _updateMetaTags(token) {
     const name = token.name || token.symbol || 'Token';
@@ -472,8 +493,8 @@ const tokenDetail = {
       : 'View token details and diamond hands conviction data on HolDEX.';
 
     const apiBase = (typeof config !== 'undefined' && config.api?.baseUrl) || '';
-    const ogImage = `${apiBase}/share/${encodeURIComponent(this.mint)}/og-image`;
-    const pageUrl = window.location.href;
+    const ogImage = `${apiBase}/share/${encodeURIComponent(this.mint)}/og-image.png`;
+    const pageUrl = `https://holdex.live/share/${encodeURIComponent(this.mint)}`;
 
     const updates = {
       'og:title': title, 'og:description': desc, 'og:image': ogImage, 'og:url': pageUrl,
