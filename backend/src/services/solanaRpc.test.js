@@ -98,7 +98,7 @@ describe('rpcCall', () => {
       return { pubkey: `ta${n}_${amount}`, account: { data: [b.toString('base64'), 'base64'] } };
     };
     const realPost2 = axios.post;
-    for (const program of ['TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA', 'TokenzQdBNbLqP7VVSmcHEu5jQ2xHFR4gwvKLATjv4o']) {
+    for (const program of ['TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA', 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb']) {
       calls = [];
       axios.post = async (url, body) => {
         calls.push({ method: body.method, params: body.params });
