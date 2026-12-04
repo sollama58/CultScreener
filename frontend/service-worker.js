@@ -103,7 +103,9 @@
 // token.html sends a New Pairs mint there - api.js v21, tokenDetail.js v41.
 // v98: vs SOL share image redrawn on a canvas, with a Top 3 / Top 10 toggle - new
 // js/versusShot.js, versus.js v21, home.css v7.
-const CACHE_VERSION = 'holdex-v98';
+// v99: token page shows its address as /share/<mint> so copied links unfurl with the token -
+// api.js v22, tokenDetail.js v42, holderBehavior.js v15.
+const CACHE_VERSION = 'holdex-v99';
 // v86: token page keeps '--' for market data a price-only retry can't fill, and Circulating
 // subtracts locked and burn-wallet supply - tokenDetail.js v36.
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
@@ -119,7 +121,7 @@ const APP_SHELL = [
   '/css/token.css?v=11',
   '/css/pair.css?v=1',
   '/js/config.js?v=5',
-  '/js/api.js?v=21',
+  '/js/api.js?v=22',
   '/js/deviceLink.js?v=4',
   '/js/wallet.js?v=7',
   '/js/tokenTable.js?v=10',
@@ -133,13 +135,13 @@ const APP_SHELL = [
   '/js/versusShot.js?v=1',
   '/js/kotpShot.js?v=3',
   '/js/kotp.js?v=8',
-  '/js/tokenDetail.js?v=41',
+  '/js/tokenDetail.js?v=42',
   '/js/chartDrawings.js?v=1',
   '/js/chartShot.js?v=6',
   '/js/tokenChart.js?v=12',
   '/js/holderChart.js?v=8',
   '/js/watchlist.js?v=5',
-  '/js/holderBehavior.js?v=14',
+  '/js/holderBehavior.js?v=15',
   '/js/announcements.js?v=2',
   '/js/pwa.js?v=3',
   '/js/performance.js?v=31',

@@ -55,12 +55,12 @@ describe('share routes with a Postgres token row', () => {
     assert.deepStrictEqual(unhandled, []);
   });
 
-  test('/share/:mint/og-image renders the card from string decimals', async () => {
-    const res = await fetch(`${base}/share/${MINT}/og-image`, { signal: AbortSignal.timeout(5000) });
+  test('/share/:mint/og-image.svg renders the card from string decimals', async () => {
+    const res = await fetch(`${base}/share/${MINT}/og-image.svg`, { signal: AbortSignal.timeout(5000) });
     assert.strictEqual(res.status, 200);
     const svg = await res.text();
     assert.match(svg, /\$0\.001230/);
-    assert.match(svg, /-4\.50% 24h/);
+    assert.match(svg, /▼ 4\.50% 24h/);
     assert.match(svg, /1,500/);
     assert.deepStrictEqual(unhandled, []);
   });
@@ -69,6 +69,42 @@ describe('share routes with a Postgres token row', () => {
     const html = await (await fetch(`${base}/share/${MINT}`, { redirect: 'manual' })).text();
     assert.doesNotMatch(html, /<script/);
     assert.match(html, /http-equiv="refresh"/);
+  });
+});
+
+describe('share previews show the token, not the site banner', () => {
+  beforeEach(() => { cacheEntries = {}; dbRow = DB_ROW; });
+
+  test('og:image and twitter:image are the token\'s own PNG card', async () => {
+    const html = await (await fetch(`${base}/share/${MINT}`, { redirect: 'manual' })).text();
+    const og = html.match(/<meta property="og:image" content="([^"]+)">/)[1];
+    const tw = html.match(/<meta name="twitter:image" content="([^"]+)">/)[1];
+    assert.match(og, new RegExp(`/share/${MINT}/og-image\\.png\\?h=\\d+$`));
+    assert.strictEqual(tw, og);
+    assert.doesNotMatch(html, /CultScreenerBanner/);
+    assert.match(html, /<meta property="og:image:type" content="image\/png">/);
+    // og:url is the share link itself: Facebook re-reads og:url, and token.html carries the banner
+    assert.match(html, new RegExp(`<meta property="og:url" content="[^"]+/share/${MINT}">`));
+  });
+
+  test('/share/:mint/og-image.png is a 1200x630 PNG', async () => {
+    const res = await fetch(`${base}/share/${MINT}/og-image.png`, { signal: AbortSignal.timeout(15000) });
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.headers.get('content-type'), 'image/png');
+    const buf = Buffer.from(await res.arrayBuffer());
+    assert.deepStrictEqual([...buf.subarray(0, 4)], [0x89, 0x50, 0x4e, 0x47]);
+    // IHDR: width and height, big-endian, at bytes 16 and 20
+    assert.strictEqual(buf.readUInt32BE(16), 1200);
+    assert.strictEqual(buf.readUInt32BE(20), 630);
+    // The bare /og-image path (linked by older pages) serves the PNG too
+    const bare = await fetch(`${base}/share/${MINT}/og-image`, { signal: AbortSignal.timeout(15000) });
+    assert.strictEqual(bare.headers.get('content-type'), 'image/png');
+    assert.deepStrictEqual(unhandled, []);
+  });
+
+  test('an invalid mint is refused before any lookup', async () => {
+    const res = await fetch(`${base}/share/not-a-mint/og-image.png`);
+    assert.strictEqual(res.status, 400);
   });
 });
 
@@ -81,7 +117,7 @@ describe('share routes with a cached token', () => {
     assert.match(html, /<title>Foo \(FOO\) - HolDEX<\/title>/);
     // Live market data from the cache, conviction from the DB row
     assert.match(html, /\$0\.002000 \| \+3\.25% 24h \| MCap \$2\.50M \| Diamond Hands 62%/);
-    const svg = await (await fetch(`${base}/share/${MINT}/og-image`)).text();
+    const svg = await (await fetch(`${base}/share/${MINT}/og-image.svg`)).text();
     assert.match(svg, /4,242/);
     assert.doesNotMatch(svg, /Unknown Token/);
   });
@@ -100,7 +136,7 @@ describe('share routes with a cached token', () => {
     const orig = holderCounts.getDisplayCounts;
     holderCounts.getDisplayCounts = async () => { lookups++; return {}; };
     try {
-      const svg = await (await fetch(`${base}/share/${MINT}/og-image`)).text();
+      const svg = await (await fetch(`${base}/share/${MINT}/og-image.svg`)).text();
       assert.match(svg, /Unknown Token/);
       assert.strictEqual(lookups, 0);
     } finally {
@@ -110,8 +146,8 @@ describe('share routes with a cached token', () => {
 
   test('a long name with & is truncated before escaping, so the SVG stays well-formed', async () => {
     dbRow = { ...DB_ROW, name: 'ABCDEFGHIJKLMNOPQRST & more' };
-    const svg = await (await fetch(`${base}/share/${MINT}/og-image`)).text();
-    assert.match(svg, />ABCDEFGHIJKLMNOPQRST &amp;\.\.</);
+    const svg = await (await fetch(`${base}/share/${MINT}/og-image.svg`)).text();
+    assert.match(svg, />ABCDEFGHIJKLMNOPQRST &amp;…</);
     // Every & in the document starts a complete entity
     assert.doesNotMatch(svg, /&(?!(amp|lt|gt|quot);)/);
   });

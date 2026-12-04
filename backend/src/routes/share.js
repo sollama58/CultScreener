@@ -7,6 +7,7 @@ const { rateLimit } = require('../middleware/rateLimit');
 const { cache } = require('../services/cache');
 const holderCounts = require('../services/holderCounts');
 const { asyncHandler } = require('../middleware/validation');
+const shareCard = require('../services/shareCard');
 
 // /share is mounted outside the /api limiters and reads Postgres on every cache miss, so it gets
 // its own per-IP budget. Generous enough for a link unfurler fetching the page and its og-image.
@@ -18,10 +19,17 @@ router.use(rateLimit({
   legacyHeaders: false
 }));
 
-// Frontend URL for redirects
-const FRONTEND_URL = process.env.CORS_ORIGIN
-  ? process.env.CORS_ORIGIN.split(',')[0].trim()
-  : 'https://holdex.live';
+// The public site, for the redirect, og:url and canonical. Production's CORS_ORIGIN lists the
+// onrender.com address first, so taking the first entry sent people (and crawlers' og:url) to
+// cultscreener-frontend.onrender.com. A custom domain in the list wins over an onrender.com one.
+const SITE_URL = (() => {
+  const origins = (process.env.CORS_ORIGIN || '').split(',').map(o => o.trim().replace(/\/$/, '')).filter(Boolean);
+  return origins.find(o => !/\.onrender\.com$/i.test(o)) || origins[0] || 'https://holdex.live';
+})();
+
+// Where crawlers fetch the card image. The API's own host rather than holdex.live/share/...:
+// the image is fetched directly by the unfurlers, and this host is the one that always answers.
+const API_PUBLIC_URL = 'https://cultscreener-api.onrender.com';
 
 // Solana address format
 const MINT_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
@@ -47,27 +55,8 @@ function num(v) {
   return Number.isFinite(n) ? n : null;
 }
 
-/**
- * Format price for display
- */
-function fmtPrice(price) {
-  if (!price || price === 0) return null;
-  if (price >= 1) return '$' + price.toLocaleString('en-US', { maximumFractionDigits: 2 });
-  if (price >= 0.01) return '$' + price.toFixed(4);
-  if (price >= 0.0001) return '$' + price.toFixed(6);
-  return '$' + price.toExponential(2);
-}
-
-/**
- * Format market cap for display
- */
-function fmtMcap(mcap) {
-  if (!mcap) return null;
-  if (mcap >= 1e9) return '$' + (mcap / 1e9).toFixed(2) + 'B';
-  if (mcap >= 1e6) return '$' + (mcap / 1e6).toFixed(2) + 'M';
-  if (mcap >= 1e3) return '$' + (mcap / 1e3).toFixed(1) + 'K';
-  return '$' + Math.round(mcap);
-}
+const fmtPrice = shareCard.fmtPrice;
+const fmtMcap = shareCard.fmtUsd;
 
 /**
  * Token fields for the share page and card. The Postgres row is the base (it carries the
@@ -98,7 +87,8 @@ async function loadToken(mint) {
     marketCap: num(c.marketCap) || num(r.market_cap),
     priceChange24h: num(c.priceChange24h) ?? num(r.price_change_24h),
     conviction: num(r.conviction_1m),
-    holders: num(c.holders) || null
+    holders: num(c.holders) || null,
+    logoUri: r.logo_uri || c.logoUri || c.logoURI || null
   };
 }
 
@@ -111,7 +101,7 @@ router.get('/:mint', asyncHandler(async (req, res) => {
   const { mint } = req.params;
 
   if (!MINT_RE.test(mint)) {
-    return res.redirect(302, FRONTEND_URL);
+    return res.redirect(302, SITE_URL);
   }
 
   const token = await loadToken(mint);
@@ -142,11 +132,16 @@ router.get('/:mint', asyncHandler(async (req, res) => {
     : 'View token details, price charts, holder analytics, and diamond hands conviction data.';
   description += ' | HolDEX - Solana Diamond Hands Terminal';
 
-  const tokenPageUrl = `${FRONTEND_URL}/token.html?mint=${encodeURIComponent(mint)}`;
-  const apiBaseUrl = process.env.API_BASE_URL || `${req.protocol}://cultscreener-api.onrender.com`;
-  const ogImageUrl = `${apiBaseUrl}/share/${encodeURIComponent(mint)}/og-image`;
-  // Twitter doesn't support SVG — use the static banner JPG as fallback
-  const twitterImageUrl = `${FRONTEND_URL}/CultScreenerBanner.jpg`;
+  const tokenPageUrl = `${SITE_URL}/token.html?mint=${encodeURIComponent(mint)}`;
+  // The link people share. og:url names it rather than token.html: Facebook and LinkedIn re-read
+  // og:url, and token.html is a static page whose tags are the site's own banner.
+  const shareUrl = `${SITE_URL}/share/${encodeURIComponent(mint)}`;
+  const imageBase = process.env.NODE_ENV === 'production' ? API_PUBLIC_URL : `${req.protocol}://${req.get('host')}`;
+  // A PNG for every unfurler (none of X, Discord, Telegram, iMessage or Facebook shows an SVG
+  // og:image). The hour in the URL lets a link shared again later show today's stats: unfurlers
+  // cache an image by its URL for days.
+  const ogImageUrl = `${imageBase}/share/${encodeURIComponent(mint)}/og-image.png?h=${Math.floor(Date.now() / 3600000)}`;
+  const imageAlt = `${symbol ? '$' + symbol : name} on HolDEX: price, market cap, holders and diamond hands`;
 
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=300'); // 5 min cache
@@ -155,6 +150,7 @@ router.get('/:mint', asyncHandler(async (req, res) => {
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta name="color-scheme" content="dark">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
 
@@ -164,151 +160,129 @@ router.get('/:mint', asyncHandler(async (req, res) => {
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:image" content="${esc(ogImageUrl)}">
+<meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:url" content="${esc(tokenPageUrl)}">
+<meta property="og:image:alt" content="${esc(imageAlt)}">
+<meta property="og:url" content="${esc(shareUrl)}">
 
 <!-- Twitter Card -->
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${esc(title)}">
 <meta name="twitter:description" content="${esc(description)}">
-<meta name="twitter:image" content="${esc(twitterImageUrl)}">
+<meta name="twitter:image" content="${esc(ogImageUrl)}">
+<meta name="twitter:image:alt" content="${esc(imageAlt)}">
 
 <!-- Redirect browsers to the real page. The API's CSP (script-src 'self') blocks inline
      scripts, so the meta refresh and the link below are the redirect. -->
 <meta http-equiv="refresh" content="0; url=${esc(tokenPageUrl)}">
-<link rel="canonical" href="${esc(tokenPageUrl)}">
+<link rel="canonical" href="${esc(shareUrl)}">
 </head>
-<body>
+<body style="background:#07080c;color:#6b6b74;font-family:sans-serif">
 <p>Redirecting to <a href="${esc(tokenPageUrl)}">${esc(title)}</a>...</p>
 </body>
 </html>`);
 }));
 
 /**
- * GET /share/:mint/og-image
- * Generates a dynamic SVG preview card for social media embeds.
- * Returns SVG with Content-Type image/svg+xml (works on Discord, Telegram, Facebook).
- * Twitter doesn't support SVG natively, but many proxy services convert it.
+ * The card's token fields, with the holder count. The tokens table has none; it lives in the
+ * holder-count cache / snapshots, and is only looked up for a known token, so random mints don't
+ * reach the holder tables.
  */
-router.get('/:mint/og-image', asyncHandler(async (req, res) => {
-  const { mint } = req.params;
-
-  if (!MINT_RE.test(mint)) {
-    return res.status(400).send('Invalid mint');
-  }
-
+async function loadCardToken(mint) {
   const token = await loadToken(mint);
-
-  const rawName = token?.name || token?.symbol || 'Unknown Token';
-  const symbol = esc(token?.symbol || '');
-  const price = fmtPrice(token?.price) || '--';
-  const mcap = fmtMcap(token?.marketCap) || '--';
-  const change = token?.priceChange24h ?? null;
-  const conviction = token?.conviction ?? null;
-  // The tokens table has no holder count; it lives in the holder-count cache / snapshots.
-  // Only looked up for a known token, so random mints don't reach the holder tables.
-  let holders = token?.holders || null;
-  if (token && !holders) {
-    holders = await holderCounts.getDisplayCounts([mint]).then(c => c[mint] || null).catch(() => null);
+  if (token && !token.holders) {
+    token.holders = await holderCounts.getDisplayCounts([mint]).then(c => c[mint] || null).catch(() => null);
   }
+  return token;
+}
 
-  const changeStr = change !== null ? `${change >= 0 ? '+' : ''}${change.toFixed(2)}%` : '--';
-  const changeColor = change !== null ? (change >= 0 ? '#10b981' : '#ef4444') : '#a0a0a8';
-  const convictionStr = conviction !== null ? `${Math.round(conviction)}%` : '--';
-  const holdersStr = holders ? holders.toLocaleString() : '--';
+// Rendered PNGs, per process. A shared link is fetched by several unfurlers within seconds (X,
+// Telegram, Discord each fetch their own copy, and again per chat), and each render fetches the
+// logo and rasterises 1200x630, so one render serves them all for a while. Small on purpose: the
+// API runs on 512 MB, and a card is around 100-300 KB.
+const CARD_TTL_MS = 10 * 60 * 1000;
+const CARD_CACHE_MAX = 30;
+const cardCache = new Map(); // mint -> { buffer, at }
+const cardInFlight = new Map(); // mint -> Promise<Buffer|null>
 
-  // Truncate long names before escaping, so the cut can never land inside an entity
-  // (a bare `&` makes the SVG malformed XML and unfurlers drop the image)
-  const displayName = esc(rawName.length > 24 ? rawName.slice(0, 22) + '..' : rawName);
-  const mintShort = mint.slice(0, 6) + '...' + mint.slice(-4);
+function cachedCard(mint) {
+  const hit = cardCache.get(mint);
+  if (!hit) return null;
+  if (Date.now() - hit.at > CARD_TTL_MS) { cardCache.delete(mint); return null; }
+  return hit.buffer;
+}
 
-  // Conviction bar width (clamped 0-100)
-  const convBarWidth = conviction !== null ? Math.min(100, Math.max(0, Math.round(conviction))) : 0;
-  const convBarColor = convBarWidth >= 50 ? '#ff5722' : convBarWidth >= 20 ? '#ff9100' : '#3a3a42';
+function rememberCard(mint, buffer) {
+  cardCache.delete(mint);
+  cardCache.set(mint, { buffer, at: Date.now() });
+  while (cardCache.size > CARD_CACHE_MAX) cardCache.delete(cardCache.keys().next().value);
+}
 
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#09090b"/>
-      <stop offset="100%" stop-color="#0f1012"/>
-    </linearGradient>
-    <linearGradient id="accent" x1="0" y1="1" x2="0" y2="0">
-      <stop offset="0%" stop-color="#e64a19"/>
-      <stop offset="100%" stop-color="#ff5722"/>
-    </linearGradient>
-    <linearGradient id="convGrad" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#ff3d00"/>
-      <stop offset="100%" stop-color="#ff5722"/>
-    </linearGradient>
-  </defs>
+function renderCard(mint) {
+  let p = cardInFlight.get(mint);
+  if (p) return p;
+  p = (async () => {
+    const token = await loadCardToken(mint);
+    const png = await shareCard.renderCardPng(token, mint);
+    // Only a known token's card is kept: an unknown mint's placeholder is cheap to draw, and
+    // keeping it would let random mints push real cards out of the cache.
+    if (png && token) rememberCard(mint, png);
+    return png;
+  })();
+  const forget = () => cardInFlight.delete(mint);
+  p.then(forget, forget);
+  cardInFlight.set(mint, p);
+  return p;
+}
 
-  <!-- Background -->
-  <rect width="1200" height="630" fill="url(#bg)"/>
+/**
+ * GET /share/:mint/og-image(.png)
+ * The token's preview card as PNG: its logo, name, ticker, price, market cap, holders and
+ * diamond hands. Falls back to the SVG if sharp is unavailable.
+ */
+async function sendCardPng(req, res) {
+  const { mint } = req.params;
+  if (!MINT_RE.test(mint)) return res.status(400).send('Invalid mint');
 
-  <!-- Subtle top glow -->
-  <ellipse cx="600" cy="0" rx="700" ry="250" fill="rgba(255,87,34,0.04)"/>
+  let png = cachedCard(mint);
+  if (!png) {
+    try {
+      png = await renderCard(mint);
+    } catch (err) {
+      console.warn('[Share] card render failed -', err.message);
+      png = null;
+    }
+  }
+  if (res.headersSent) return;
+  if (!png) return sendCardSvg(req, res);
+  res.setHeader('Content-Type', 'image/png');
+  // Unfurlers fetch cross-origin; helmet's default CORP (same-origin) would block a browser
+  // showing it, e.g. the token page's own meta tags previewed by an extension.
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  res.setHeader('Cache-Control', 'public, max-age=600'); // 10 min cache
+  res.send(png);
+}
 
-  <!-- Border -->
-  <rect x="1" y="1" width="1198" height="628" rx="16" ry="16" fill="none" stroke="rgba(255,87,34,0.12)" stroke-width="1"/>
-
-  <!-- Header bar -->
-  <rect x="0" y="0" width="1200" height="80" rx="16" ry="16" fill="rgba(255,255,255,0.02)"/>
-  <rect x="0" y="64" width="1200" height="16" fill="rgba(255,255,255,0.02)"/>
-  <line x1="40" y1="80" x2="1160" y2="80" stroke="rgba(255,255,255,0.04)" stroke-width="1"/>
-
-  <!-- HolDEX branding -->
-  <text x="52" y="50" font-family="Inter,-apple-system,BlinkMacSystemFont,sans-serif" font-size="22" font-weight="800" fill="#f0f0f2">Hol<tspan fill="url(#accent)">DEX</tspan></text>
-
-  <!-- Diamond icon -->
-  <g transform="translate(124, 38) scale(0.65)">
-    <polygon points="0,-18 16,0 0,18 -16,0" fill="url(#accent)" opacity="0.9"/>
-  </g>
-
-  <!-- "Diamond Hands Terminal" subtitle -->
-  <text x="1148" y="48" font-family="Inter,-apple-system,sans-serif" font-size="14" font-weight="500" fill="#6b6b74" text-anchor="end">Diamond Hands Terminal</text>
-
-  <!-- Token name + symbol -->
-  <text x="52" y="155" font-family="Inter,-apple-system,sans-serif" font-size="48" font-weight="700" fill="#f0f0f2">${displayName}</text>
-  ${symbol ? `<text x="52" y="190" font-family="Inter,-apple-system,sans-serif" font-size="20" font-weight="500" fill="#6b6b74">${symbol} · ${mintShort}</text>` : `<text x="52" y="190" font-family="'JetBrains Mono',monospace" font-size="18" fill="#6b6b74">${mintShort}</text>`}
-
-  <!-- Price -->
-  <text x="52" y="275" font-family="Inter,-apple-system,sans-serif" font-size="56" font-weight="800" fill="#f0f0f2">${esc(price)}</text>
-
-  <!-- 24h change badge -->
-  <rect x="52" y="295" width="${changeStr.length * 14 + 24}" height="32" rx="8" fill="${change !== null && change >= 0 ? 'rgba(16,185,129,0.12)' : 'rgba(239,68,68,0.12)'}"/>
-  <text x="64" y="317" font-family="Inter,-apple-system,sans-serif" font-size="16" font-weight="700" fill="${changeColor}">${esc(changeStr)} 24h</text>
-
-  <!-- Stats row -->
-  <!-- MCap -->
-  <text x="52" y="400" font-family="Inter,-apple-system,sans-serif" font-size="13" font-weight="600" fill="#6b6b74" text-transform="uppercase" letter-spacing="1">MARKET CAP</text>
-  <text x="52" y="430" font-family="Inter,-apple-system,sans-serif" font-size="28" font-weight="700" fill="#a0a0a8">${esc(mcap)}</text>
-
-  <!-- Holders -->
-  <text x="340" y="400" font-family="Inter,-apple-system,sans-serif" font-size="13" font-weight="600" fill="#6b6b74" letter-spacing="1">HOLDERS</text>
-  <text x="340" y="430" font-family="Inter,-apple-system,sans-serif" font-size="28" font-weight="700" fill="#a0a0a8">${esc(holdersStr)}</text>
-
-  <!-- Diamond Hands conviction section -->
-  <text x="620" y="400" font-family="Inter,-apple-system,sans-serif" font-size="13" font-weight="600" fill="#ff5722" letter-spacing="1">DIAMOND HANDS (1M+)</text>
-  <text x="620" y="430" font-family="Inter,-apple-system,sans-serif" font-size="28" font-weight="800" fill="${conviction !== null && conviction >= 50 ? '#ff5722' : conviction !== null && conviction >= 20 ? '#ff9100' : '#a0a0a8'}">${esc(convictionStr)}</text>
-
-  <!-- Conviction bar -->
-  <rect x="620" y="448" width="530" height="10" rx="5" fill="rgba(255,255,255,0.04)"/>
-  <rect x="620" y="448" width="${Math.round(convBarWidth * 5.3)}" height="10" rx="5" fill="${convBarColor}"/>
-
-  <!-- Bottom branding -->
-  <line x1="40" y1="545" x2="1160" y2="545" stroke="rgba(255,255,255,0.04)" stroke-width="1"/>
-  <text x="52" y="580" font-family="Inter,-apple-system,sans-serif" font-size="16" font-weight="600" fill="#45454d">holdex.live</text>
-  <text x="1148" y="580" font-family="Inter,-apple-system,sans-serif" font-size="14" font-weight="500" fill="#45454d" text-anchor="end">Powered by ASDFASDFA</text>
-
-  <!-- Accent line at bottom -->
-  <rect x="0" y="624" width="1200" height="6" fill="url(#accent)" opacity="0.5"/>
-</svg>`;
-
+/**
+ * GET /share/:mint/og-image.svg
+ * The same card as SVG, without the logo (an SVG can't embed a remote image that unfurlers or
+ * <img> would load). Kept for the PNG's fallback and for tests that read the card's text.
+ */
+async function sendCardSvg(req, res) {
+  const { mint } = req.params;
+  if (!MINT_RE.test(mint)) return res.status(400).send('Invalid mint');
+  const token = await loadCardToken(mint);
+  const svg = shareCard.renderCardSvg(token, mint, null);
   res.setHeader('Content-Type', 'image/svg+xml');
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
   res.setHeader('Cache-Control', 'public, max-age=600'); // 10 min cache
   res.send(svg);
-}));
+}
+
+router.get('/:mint/og-image.svg', asyncHandler(sendCardSvg));
+router.get('/:mint/og-image.png', asyncHandler(sendCardPng));
+router.get('/:mint/og-image', asyncHandler(sendCardPng));
 
 module.exports = router;
 

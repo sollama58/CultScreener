@@ -917,7 +917,14 @@ const utils = {
   // Get URL parameter
   getUrlParam(name) {
     const params = new URLSearchParams(window.location.search);
-    return params.get(name);
+    const value = params.get(name);
+    // The token page shows its address as /share/<mint> (see tokenDetail.useShareableUrl), so
+    // the mint is read from the path when the query has none.
+    if (value === null && name === 'mint') {
+      const m = /^\/share\/([1-9A-HJ-NP-Za-km-z]{32,44})\/?$/.exec(window.location.pathname);
+      if (m) return m[1];
+    }
+    return value;
   },
 
   // Set URL parameter without reload
