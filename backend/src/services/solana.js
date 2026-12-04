@@ -945,7 +945,7 @@ async function getAllTokenAccounts(mintAddress, { maxPages = 100, startPage = 1,
 }
 
 const TOKEN_PROGRAM = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
-const TOKEN_2022_PROGRAM = 'TokenzQdBNbLqP7VVSmcHEu5jQ2xHFR4gwvKLATjv4o';
+const TOKEN_2022_PROGRAM = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb';
 const GPA_V2_LIMIT = 10000;
 
 /**
