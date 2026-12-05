@@ -45,6 +45,10 @@ jobs:
       - run: npm ci
       # npm runs scripts under sh, where ** is just *, so the test script lists each
       # depth (src/*.test.js src/*/*.test.js). A test file nested deeper needs another pattern.
+      # The script runs one test file at a time (--test-concurrency=1): the *.db.test.js files
+      # share this one Postgres, and newPairMarket.scoreActive rescores every active token, so a
+      # file running beside newPairHolders.db.test.js rescored its tokens with its own clock and
+      # failed it (2026-12-05, and newPairMarket on main on 2026-12-03).
       - run: npm test
 
   frontend:
