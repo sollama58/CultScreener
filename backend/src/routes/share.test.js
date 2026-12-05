@@ -12,6 +12,10 @@ const holderCounts = require('../services/holderCounts');
 
 const MINT = 'Foo1111111111111111111111111111111111111111';
 
+// Production's CORS_ORIGIN still lists the old domain and the onrender.com address; the share
+// page must never send anyone there (2026-12-05: share links redirected to cultscreener.com).
+process.env.CORS_ORIGIN = 'https://cultscreener-frontend.onrender.com,https://cultscreener.com,https://holdex.live';
+
 // The shape node-pg returns for `SELECT * FROM tokens`: DECIMAL as strings
 const DB_ROW = {
   mint_address: MINT, name: 'Foo', symbol: 'FOO',
@@ -69,6 +73,24 @@ describe('share routes with a Postgres token row', () => {
     const html = await (await fetch(`${base}/share/${MINT}`, { redirect: 'manual' })).text();
     assert.doesNotMatch(html, /<script/);
     assert.match(html, /http-equiv="refresh"/);
+  });
+});
+
+describe('share links stay on holdex.live', () => {
+  beforeEach(() => { cacheEntries = {}; dbRow = DB_ROW; });
+
+  test('/share/:mint points og:url, canonical and the redirect at holdex.live', async () => {
+    const res = await fetch(`${base}/share/${MINT}`, { redirect: 'manual', signal: AbortSignal.timeout(5000) });
+    const html = await res.text();
+    assert.match(html, new RegExp(`https://holdex\\.live/token\\.html\\?mint=${MINT}`));
+    assert.match(html, new RegExp(`https://holdex\\.live/share/${MINT}`));
+    assert.doesNotMatch(html, /cultscreener\.com|cultscreener-frontend/i);
+  });
+
+  test('a bad mint redirects to holdex.live', async () => {
+    const res = await fetch(`${base}/share/notamint`, { redirect: 'manual', signal: AbortSignal.timeout(5000) });
+    assert.strictEqual(res.status, 302);
+    assert.strictEqual(res.headers.get('location'), 'https://holdex.live');
   });
 });
 

@@ -19,13 +19,11 @@ router.use(rateLimit({
   legacyHeaders: false
 }));
 
-// The public site, for the redirect, og:url and canonical. Production's CORS_ORIGIN lists the
-// onrender.com address first, so taking the first entry sent people (and crawlers' og:url) to
-// cultscreener-frontend.onrender.com. A custom domain in the list wins over an onrender.com one.
-const SITE_URL = (() => {
-  const origins = (process.env.CORS_ORIGIN || '').split(',').map(o => o.trim().replace(/\/$/, '')).filter(Boolean);
-  return origins.find(o => !/\.onrender\.com$/i.test(o)) || origins[0] || 'https://holdex.live';
-})();
+// The public site, for the redirect, og:url and canonical. Fixed rather than read from
+// CORS_ORIGIN: production's CORS_ORIGIN first sent people to the onrender.com address, and then
+// (2026-12-05) to the old cultscreener.com domain, which it still lists for CORS. Every share
+// link, its preview's og:url and the click-through must land on holdex.live.
+const SITE_URL = 'https://holdex.live';
 
 // Where crawlers fetch the card image. The API's own host rather than holdex.live/share/...:
 // the image is fetched directly by the unfurlers, and this host is the one that always answers.
