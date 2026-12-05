@@ -22,7 +22,7 @@ if (!DB_URL) {
 
   const HOUR = 3_600_000; const DAY = 24 * HOUR;
   // In the past on purpose: the prune deletes every token older than its cutoff, and the
-  // suites run side by side on one database. No other suite has rows from before 2020.
+  // suites share one database. No other suite has rows from before 2020.
   const NOW = Date.UTC(2020, 5, 15, 12);
   const mint = (c) => `NpPrn${c}`.padEnd(43, '1');
   const [DONE, PROMOTED, HIDDEN, BELOW, UNSCORED, EDGE, FRESH, GONE] = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'].map(mint);
