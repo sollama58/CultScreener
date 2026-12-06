@@ -326,8 +326,11 @@ databases:
   - name: HolDEX-db
     plan: basic-256mb
     region: oregon
-    databaseName: HolDEX
-    user: HolDEX_user
+    # Lowercase since 2026-12-06: Render's blueprint sync now rejects "HolDEX" and "HolDEX_user"
+    # ("not a valid SQL identifier" / "not a valid DB user name"): names must be lowercase.
+    # Services read the connection string through fromDatabase, so the names are not used in code.
+    databaseName: holdex
+    user: holdex_user
 
 # =====================================================
 # MANUAL STEPS REQUIRED AFTER BLUEPRINT DEPLOYMENT:
