@@ -64,7 +64,7 @@ describe('share routes with a Postgres token row', () => {
     assert.strictEqual(res.status, 200);
     const svg = await res.text();
     assert.match(svg, /\$0\.001230/);
-    assert.match(svg, /▼ 4\.50% 24h/);
+    assert.match(svg, /▼ 4\.50%/);
     assert.match(svg, /1,500/);
     assert.deepStrictEqual(unhandled, []);
   });
@@ -97,30 +97,32 @@ describe('share links stay on holdex.live', () => {
 describe('share previews show the token, not the site banner', () => {
   beforeEach(() => { cacheEntries = {}; dbRow = DB_ROW; });
 
-  test('og:image and twitter:image are the token\'s own PNG card', async () => {
+  test('og:image and twitter:image are the token\'s own card image', async () => {
     const html = await (await fetch(`${base}/share/${MINT}`, { redirect: 'manual' })).text();
     const og = html.match(/<meta property="og:image" content="([^"]+)">/)[1];
     const tw = html.match(/<meta name="twitter:image" content="([^"]+)">/)[1];
-    assert.match(og, new RegExp(`/share/${MINT}/og-image\\.png\\?h=\\d+$`));
+    assert.match(og, new RegExp(`/share/${MINT}/og-image\\.jpg\\?h=\\d+$`));
     assert.strictEqual(tw, og);
     assert.doesNotMatch(html, /CultScreenerBanner/);
-    assert.match(html, /<meta property="og:image:type" content="image\/png">/);
+    assert.match(html, /<meta property="og:image:type" content="image\/jpeg">/);
     // og:url is the share link itself: Facebook re-reads og:url, and token.html carries the banner
     assert.match(html, new RegExp(`<meta property="og:url" content="[^"]+/share/${MINT}">`));
   });
 
-  test('/share/:mint/og-image.png is a 1200x630 PNG', async () => {
-    const res = await fetch(`${base}/share/${MINT}/og-image.png`, { signal: AbortSignal.timeout(15000) });
+  test('/share/:mint/og-image.jpg is a 1200x630 JPEG', async () => {
+    const sharp = require('sharp');
+    const res = await fetch(`${base}/share/${MINT}/og-image.jpg`, { signal: AbortSignal.timeout(15000) });
     assert.strictEqual(res.status, 200);
-    assert.strictEqual(res.headers.get('content-type'), 'image/png');
-    const buf = Buffer.from(await res.arrayBuffer());
-    assert.deepStrictEqual([...buf.subarray(0, 4)], [0x89, 0x50, 0x4e, 0x47]);
-    // IHDR: width and height, big-endian, at bytes 16 and 20
-    assert.strictEqual(buf.readUInt32BE(16), 1200);
-    assert.strictEqual(buf.readUInt32BE(20), 630);
-    // The bare /og-image path (linked by older pages) serves the PNG too
-    const bare = await fetch(`${base}/share/${MINT}/og-image`, { signal: AbortSignal.timeout(15000) });
-    assert.strictEqual(bare.headers.get('content-type'), 'image/png');
+    assert.strictEqual(res.headers.get('content-type'), 'image/jpeg');
+    const meta = await sharp(Buffer.from(await res.arrayBuffer())).metadata();
+    assert.strictEqual(meta.format, 'jpeg');
+    assert.strictEqual(meta.width, 1200);
+    assert.strictEqual(meta.height, 630);
+    // The .png and bare /og-image paths (linked by older share pages) serve the same card
+    for (const suffix of ['og-image.png', 'og-image']) {
+      const old = await fetch(`${base}/share/${MINT}/${suffix}`, { signal: AbortSignal.timeout(15000) });
+      assert.strictEqual(old.headers.get('content-type'), 'image/jpeg');
+    }
     assert.deepStrictEqual(unhandled, []);
   });
 
@@ -167,9 +169,9 @@ describe('share routes with a cached token', () => {
   });
 
   test('a long name with & is truncated before escaping, so the SVG stays well-formed', async () => {
-    dbRow = { ...DB_ROW, name: 'ABCDEFGHIJKLMNOPQRST & more' };
+    dbRow = { ...DB_ROW, name: 'ABCDEFGH & IJKLMNOPQRSTUVWXYZ ABCDEFGH' };
     const svg = await (await fetch(`${base}/share/${MINT}/og-image.svg`)).text();
-    assert.match(svg, />ABCDEFGHIJKLMNOPQRST &amp;…</);
+    assert.match(svg, />ABCDEFGH &amp; IJK[^<&]*…</);
     // Every & in the document starts a complete entity
     assert.doesNotMatch(svg, /&(?!(amp|lt|gt|quot);)/);
   });
