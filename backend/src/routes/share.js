@@ -86,7 +86,8 @@ async function loadToken(mint) {
     priceChange24h: num(c.priceChange24h) ?? num(r.price_change_24h),
     conviction: num(r.conviction_1m),
     holders: num(c.holders) || null,
-    logoUri: r.logo_uri || c.logoUri || c.logoURI || null
+    logoUri: r.logo_uri || c.logoUri || c.logoURI || null,
+    bannerUrl: c.bannerUrl || null
   };
 }
 
@@ -135,10 +136,10 @@ router.get('/:mint', asyncHandler(async (req, res) => {
   // og:url, and token.html is a static page whose tags are the site's own banner.
   const shareUrl = `${SITE_URL}/share/${encodeURIComponent(mint)}`;
   const imageBase = process.env.NODE_ENV === 'production' ? API_PUBLIC_URL : `${req.protocol}://${req.get('host')}`;
-  // A PNG for every unfurler (none of X, Discord, Telegram, iMessage or Facebook shows an SVG
+  // A raster image for every unfurler (none of X, Discord, Telegram, iMessage or Facebook shows an SVG
   // og:image). The hour in the URL lets a link shared again later show today's stats: unfurlers
   // cache an image by its URL for days.
-  const ogImageUrl = `${imageBase}/share/${encodeURIComponent(mint)}/og-image.png?h=${Math.floor(Date.now() / 3600000)}`;
+  const ogImageUrl = `${imageBase}/share/${encodeURIComponent(mint)}/og-image.jpg?h=${Math.floor(Date.now() / 3600000)}`;
   const imageAlt = `${symbol ? '$' + symbol : name} on HolDEX: price, market cap, holders and diamond hands`;
 
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
@@ -158,7 +159,7 @@ router.get('/:mint', asyncHandler(async (req, res) => {
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:image" content="${esc(ogImageUrl)}">
-<meta property="og:image:type" content="image/png">
+<meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="${esc(imageAlt)}">
@@ -189,9 +190,16 @@ router.get('/:mint', asyncHandler(async (req, res) => {
  */
 async function loadCardToken(mint) {
   const token = await loadToken(mint);
-  if (token && !token.holders) {
-    token.holders = await holderCounts.getDisplayCounts([mint]).then(c => c[mint] || null).catch(() => null);
-  }
+  if (!token) return token;
+  // The banner lives on the curated row (DexScreener's header image); the token detail cache
+  // carries it only after someone opened the page.
+  const [holders, curated] = await Promise.all([
+    token.holders ? token.holders : holderCounts.getDisplayCounts([mint]).then(c => c[mint] || null).catch(() => null),
+    token.bannerUrl ? null : db.getCuratedToken(mint).catch(() => null)
+  ]);
+  token.holders = holders;
+  if (!token.bannerUrl && curated?.bannerUrl) token.bannerUrl = curated.bannerUrl;
+  if (!token.logoUri && curated?.logoUri) token.logoUri = curated.logoUri;
   return token;
 }
 
@@ -222,7 +230,7 @@ function renderCard(mint) {
   if (p) return p;
   p = (async () => {
     const token = await loadCardToken(mint);
-    const png = await shareCard.renderCardPng(token, mint);
+    const png = await shareCard.renderCardImage(token, mint);
     // Only a known token's card is kept: an unknown mint's placeholder is cheap to draw, and
     // keeping it would let random mints push real cards out of the cache.
     if (png && token) rememberCard(mint, png);
@@ -235,8 +243,9 @@ function renderCard(mint) {
 }
 
 /**
- * GET /share/:mint/og-image(.png)
- * The token's preview card as PNG: its logo, name, ticker, price, market cap, holders and
+ * GET /share/:mint/og-image(.jpg|.png)
+ * The token's preview card as JPEG (the .png path is what pages from before 2026-12-06 link):
+ * its banner, logo, name, ticker, price, market cap, holders and
  * diamond hands. Falls back to the SVG if sharp is unavailable.
  */
 async function sendCardPng(req, res) {
@@ -254,7 +263,7 @@ async function sendCardPng(req, res) {
   }
   if (res.headersSent) return;
   if (!png) return sendCardSvg(req, res);
-  res.setHeader('Content-Type', 'image/png');
+  res.setHeader('Content-Type', 'image/jpeg');
   // Unfurlers fetch cross-origin; helmet's default CORP (same-origin) would block a browser
   // showing it, e.g. the token page's own meta tags previewed by an extension.
   res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
@@ -279,6 +288,7 @@ async function sendCardSvg(req, res) {
 }
 
 router.get('/:mint/og-image.svg', asyncHandler(sendCardSvg));
+router.get('/:mint/og-image.jpg', asyncHandler(sendCardPng));
 router.get('/:mint/og-image.png', asyncHandler(sendCardPng));
 router.get('/:mint/og-image', asyncHandler(sendCardPng));
 
