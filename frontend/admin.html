@@ -354,7 +354,7 @@
     .np-actions button + button { margin-left: 6px; }
     .np-settings { display: grid; gap: 0.6rem; max-width: 320px; }
     .np-settings label { display: grid; gap: 0.25rem; font-size: 0.78rem; color: var(--text-secondary); }
-    .np-settings input { padding: 0.4rem 0.55rem; background: var(--bg-tertiary); border: 1px solid var(--border-default); border-radius: 6px; color: var(--text-primary); font-family: var(--font-mono); font-size: 0.82rem; }
+    .np-settings input, .np-settings textarea { padding: 0.4rem 0.55rem; background: var(--bg-tertiary); border: 1px solid var(--border-default); border-radius: 6px; color: var(--text-primary); font-family: var(--font-mono); font-size: 0.82rem; }
     .np-status { font-size: 0.75rem; }
     .section-title {
       font-size: 0.92rem;
@@ -631,6 +631,8 @@
               <label>Holder shortlist (10 to 200)<input type="number" id="np-set-shortlist" min="10" max="200" step="1" required></label>
               <label>Helius credits a day<input type="number" id="np-set-credits" min="0" step="100" required></label>
               <div class="credits-dim np-status" id="np-set-credits-max"></div>
+              <label>Blocked token names (one per line)<textarea id="np-set-blocked" rows="6" spellcheck="false" maxlength="60000"></textarea></label>
+              <div class="credits-dim np-status">A token whose whole name matches one of these, case ignored, is never listed. Partial matches don't count.</div>
               <div><button class="btn btn-sm" type="submit">Save settings</button> <span id="np-settings-status" class="np-status"></span></div>
             </form>
           </div>
@@ -704,7 +706,7 @@
 
   <script src="js/config.js?v=5"></script>
   <script src="js/api.js?v=22"></script>
-  <script src="js/admin.js?v=23"></script>
+  <script src="js/admin.js?v=24"></script>
   <script src="js/pwa.js?v=3"></script>
 </body>
 </html>

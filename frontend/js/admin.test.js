@@ -185,3 +185,18 @@ test('New Pairs: a refused setting shows the server reason and is not reported a
   assert.match(el('np-settings-status').textContent, /Not saved: dailyCredits cannot be above 10000/);
   assert.strictEqual(toasts[0][0], 'error');
 });
+
+test('New Pairs: the blocklist shows one name per line and is sent as a list', async () => {
+  const sent = [];
+  const fetchImpl = async (url, opts) => {
+    if (opts.method === 'PUT') { sent.push(JSON.parse(opts.body)); return { ok: true, status: 200, json: async () => ({ success: true, applied: { blocked: 3, released: 0 } }) }; }
+    return { ok: true, status: 200, json: async () => npPreview({ settings: { ...npPreview().settings, blockedNames: ['GOTF', 'UBF'] } }) };
+  };
+  const { admin, el } = load({ fetchImpl });
+  await admin.loadNewPairs();
+  assert.strictEqual(el('np-set-blocked').value, 'GOTF\nUBF');
+  el('np-set-blocked').value = 'GOTF\n\n  United Bitcoin Fund  \n';
+  await admin.saveNewPairsSettings();
+  assert.deepStrictEqual(sent[0].blockedNames, ['GOTF', 'United Bitcoin Fund']);
+  assert.match(el('np-settings-status').textContent, /3 tokens taken off the list by name now/);
+});

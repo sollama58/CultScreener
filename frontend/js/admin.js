@@ -1325,6 +1325,7 @@ const admin = {
     set('np-set-liq', s.minLiquidity);
     set('np-set-shortlist', s.shortlistSize);
     set('np-set-credits', s.dailyCredits);
+    set('np-set-blocked', (s.blockedNames || []).join('\n'));
     const max = document.getElementById('np-set-credits-max');
     if (max) max.textContent = `At most ${this.fmtNum(s.maxDailyCredits)}, set by NEWPAIRS_HELIUS_DAILY_CREDITS.`;
 
@@ -1388,11 +1389,14 @@ const admin = {
     const body = {
       minMcap: read('np-set-mcap'), minLiquidity: read('np-set-liq'),
       shortlistSize: read('np-set-shortlist'), dailyCredits: read('np-set-credits'),
+      blockedNames: document.getElementById('np-set-blocked').value.split('\n').map(n => n.trim()).filter(Boolean),
     };
     const status = document.getElementById('np-settings-status');
     try {
-      await this.request('/api/admin/new-pairs/settings', { method: 'PUT', body: JSON.stringify(body) });
-      status.textContent = 'Saved. The worker uses the new values from its next run.';
+      const r = await this.request('/api/admin/new-pairs/settings', { method: 'PUT', body: JSON.stringify(body) });
+      const a = r.applied;
+      status.textContent = 'Saved. The worker uses the new values from its next run.' +
+        (a && (a.blocked || a.released) ? ` ${a.blocked} token${a.blocked === 1 ? '' : 's'} taken off the list by name now${a.released ? `; ${a.released} unblocked, relisted within 10 minutes` : ''}.` : '');
       status.style.color = 'var(--green)';
       toast.success('New Pairs settings saved');
       await this.loadNewPairs();

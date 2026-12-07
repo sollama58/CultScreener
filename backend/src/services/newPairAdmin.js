@@ -13,6 +13,7 @@ const settings = require('./newPairSettings');
 const { cache } = require('./cache');
 const { shapeRow, SELECT, WINDOWS } = require('./newPairList');
 const { DETECTORS } = require('./newPairLaunchpads');
+const { normalizeName } = require('./newPairSafety');
 
 const PREVIEW_CAP = 500;
 const CREDIT_DAYS = 7;
@@ -95,6 +96,29 @@ async function preview({ now = Date.now(), env = process.env } = {}) {
   };
 }
 
+// newPairSafety.normalizeName in SQL: ends trimmed, inner whitespace collapsed, lower case
+const NAME_KEY = `lower(regexp_replace(regexp_replace(t.name, '^\\s+|\\s+$', '', 'g'), '\\s+', ' ', 'g'))`;
+
+/**
+ * Apply a saved blocklist now instead of at the next scoring run: a newly blocked
+ * name leaves the public list at once, and a token whose name was taken off the list
+ * is rescored by the next market run (every 10 minutes), which lists it again if
+ * nothing else keeps it off.
+ * @returns {Promise<{blocked: number, released: number}>}
+ */
+async function applyBlockedNames(names) {
+  await store.ensureSchema();
+  const keys = names.map(normalizeName).filter(Boolean);
+  const blocked = await pool().query(
+    `UPDATE newpair_tokens t SET unlisted_reason = 'blocked_name'
+     WHERE t.status = 'active' AND t.unlisted_reason IS NULL AND ${NAME_KEY} = ANY($1::text[])`, [keys]);
+  const released = await pool().query(
+    `UPDATE newpair_tokens t SET scored_at = NULL
+     WHERE t.status = 'active' AND t.unlisted_reason = 'blocked_name' AND NOT (COALESCE(${NAME_KEY}, '') = ANY($1::text[]))`, [keys]);
+  await clearPublicCache();
+  return { blocked: blocked.rowCount, released: released.rowCount };
+}
+
 /** Hide or show a token. @returns {Promise<boolean>} false when the finder has no such token */
 async function setHidden(mint, hidden) {
   await store.ensureSchema();
@@ -119,4 +143,4 @@ async function promote(mint, { addCurated = (m) => require('./curatedTokens').ad
   return { token, alreadyCurated: !!alreadyCurated };
 }
 
-module.exports = { preview, setHidden, promote, clearPublicCache, PREVIEW_CAP };
+module.exports = { preview, setHidden, promote, applyBlockedNames, clearPublicCache, PREVIEW_CAP };

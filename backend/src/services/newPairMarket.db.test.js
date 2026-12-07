@@ -230,6 +230,15 @@ if (!DB_URL) {
       tally = await market.scoreActive();
       assert.strictEqual(tally.scored, 0);
 
+      // A spam name on the blocklist is unlisted by the same run
+      clock += 5 * MIN;
+      await db.pool.query(`UPDATE newpair_tokens SET scored_at = NULL WHERE mint_address = $1`, [SMALL]);
+      await market.scoreActive({ loadBlockedNames: async () => new Set(['token b']) });
+      assert.strictEqual((await row(SMALL)).unlisted_reason, 'blocked_name');
+      await db.pool.query(`UPDATE newpair_tokens SET scored_at = NULL WHERE mint_address = $1`, [SMALL]);
+      await market.scoreActive({ loadBlockedNames: async () => new Set() });
+      assert.strictEqual((await row(SMALL)).unlisted_reason, null);
+
       // A top-50 sample (the holder tier, PR 4) lifts "pending" on the next refresh
       clock += 10 * MIN;
       await market.refreshMarket();
@@ -241,6 +250,13 @@ if (!DB_URL) {
       const after = await row(BIG);
       assert.strictEqual(after.holders_pending, false);
       assert.ok(after.score_parts.terms.retention > 0.8);
+
+      // The holder cuts read the latest sample whatever its age: a farm's near-empty top ten
+      clock += 10 * MIN;
+      jupRows[BIG].audit = { mintAuthorityDisabled: true, freezeAuthorityDisabled: true };
+      await market.refreshMarket();
+      await market.scoreActive({ loadSamples: async () => new Map([[id, { takenAt: clock - 3 * DAY, top1: 0.06, top10: 0.5, top50: 2.5, equalBags: true }]]) });
+      assert.strictEqual((await row(BIG)).unlisted_reason, 'fake_holders');
     });
 
     test('scoreActive: stores a mark as a token passes 1 day, once, and none when it is first seen too late', async () => {

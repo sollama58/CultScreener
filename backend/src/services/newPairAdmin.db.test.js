@@ -113,8 +113,10 @@ if (!DB_URL) {
     });
 
     test('settings: stored, read back, and the daily credits cannot go above the env ceiling', async () => {
-      assert.deepStrictEqual(await settings.get(ENV), { minMcap: 25000, minLiquidity: 5000, shortlistSize: 50, dailyCredits: 8000, maxDailyCredits: 8000 });
-      const saved = await settings.save({ minMcap: 40000, shortlistSize: 30, dailyCredits: 5000 }, ENV);
+      const { blockedNames, ...first } = await settings.get(ENV);
+      assert.deepStrictEqual(first, { minMcap: 25000, minLiquidity: 5000, shortlistSize: 50, dailyCredits: 8000, maxDailyCredits: 8000 });
+      assert.ok(blockedNames.includes('GOTF'), 'the default spam list');
+      const { blockedNames: _kept, ...saved } = await settings.save({ minMcap: 40000, shortlistSize: 30, dailyCredits: 5000 }, ENV);
       assert.deepStrictEqual(saved, { minMcap: 40000, minLiquidity: 5000, shortlistSize: 30, dailyCredits: 5000, maxDailyCredits: 8000 });
       assert.strictEqual(await settings.dailyCap(ENV), 5000);
       assert.deepStrictEqual(await require('./newPairMarket').getFloors(), { minMcap: 40000, minLiquidity: 5000 }, 'the market job reads the same floors');
@@ -125,6 +127,21 @@ if (!DB_URL) {
       // The holder tier's budget follows the setting: 5000, less the discovery reserve, less today's 1500
       const holders = require('./newPairHolders').createHolders({ now: () => NOW, env: ENV });
       assert.strictEqual(await holders.creditsLeft(), 5000 - 600 - 1500);
+    });
+
+    test('a saved blocklist takes a matching name off the list at once; unblocking queues it for rescoring', async () => {
+      await db.pool.query(`UPDATE newpair_tokens SET name = '  adm   a ' WHERE mint_address = $1`, [GOOD]);
+      await cache.set('newpairs:list:14d', { stale: true }, 60_000);
+      const saved = await settings.save({ blockedNames: ['Adm A', 'Adm B Coin'] }, ENV);
+      assert.deepStrictEqual(await admin.applyBlockedNames(saved.blockedNames), { blocked: 1, released: 0 });
+      assert.ok(!(await cache.get('newpairs:list:14d')));
+      assert.deepStrictEqual(await publicMints(), [HIDE, RUG], 'complete matches only: "Adm B" is not "Adm B Coin"');
+      assert.strictEqual((await list.buildToken(GOOD, { now: NOW })), null);
+
+      const again = await settings.save({ blockedNames: ['Adm B Coin'] }, ENV);
+      assert.deepStrictEqual(await admin.applyBlockedNames(again.blockedNames), { blocked: 0, released: 1 });
+      const r = (await db.pool.query('SELECT unlisted_reason, scored_at FROM newpair_tokens WHERE mint_address = $1', [GOOD])).rows[0];
+      assert.deepStrictEqual(r, { unlisted_reason: 'blocked_name', scored_at: null }, 'listed again by the next scoring run');
     });
   });
 }
