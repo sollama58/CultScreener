@@ -3,8 +3,9 @@
  * routes/admin.js after validateAdminSession, so every route here needs an admin session.
  *
  *   GET  /            the ranked preview, counts, Helius credits against the cap, detectors
- *   GET  /settings    floors, shortlist size, daily credits and its ceiling
- *   PUT  /settings    change any of them (daily credits cannot go above the env ceiling)
+ *   GET  /settings    floors, shortlist size, daily credits and its ceiling, blocked names
+ *   PUT  /settings    change any of them (daily credits cannot go above the env ceiling;
+ *                     a new blocklist applies to the stored tokens at once)
  *   PATCH /:mint      { hidden: true | false }
  *   POST /:mint/promote   add the token to the curated list
  */
@@ -31,7 +32,8 @@ router.put('/settings', adminWriteLimiter, asyncHandler(async (req, res) => {
     const settings = await newPairSettings.save(req.body);
     // The public list prints the floors
     await newPairAdmin.clearPublicCache();
-    res.json({ success: true, settings });
+    const applied = req.body.blockedNames !== undefined ? await newPairAdmin.applyBlockedNames(settings.blockedNames) : undefined;
+    res.json({ success: true, settings, applied });
   } catch (error) {
     if (error.status === 400) return res.status(400).json({ error: error.message });
     throw error;

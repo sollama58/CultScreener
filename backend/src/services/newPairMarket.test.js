@@ -35,7 +35,8 @@ test('mapJupiter keeps the documented fields and nothing else', () => {
   assert.deepStrictEqual(r.market.stats['1h'], { priceChange: -12.5, holderChange: 150, buyVolume: 1123.05, sellVolume: 1128.87, numBuys: 498, numSells: 461, numTraders: 53, numNetBuyers: 18 });
   assert.deepStrictEqual(r.market.stats['5m'], { volumeChange: -100 });
   assert.strictEqual(r.market.stats['6h'], undefined);
-  assert.deepStrictEqual(r.market.audit, { mintAuthorityDisabled: true, freezeAuthorityDisabled: true, topHoldersPercentage: 10.69, devBalancePercentage: null, devMigrations: 13, devMints: 159 });
+  assert.deepStrictEqual(r.market.audit, { mintAuthorityDisabled: true, freezeAuthorityDisabled: true, topHoldersPercentage: 10.69, devBalancePercentage: null, devMigrations: 13, devMints: 159, isSus: null });
+  assert.strictEqual(mapJupiter({ ...JUP_ROW, audit: { isSus: true } }).market.audit.isSus, true, 'Jupiter flags a suspicious token');
   assert.strictEqual(r.market.circSupply, 1e9);
 });
 

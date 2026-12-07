@@ -33,7 +33,8 @@ const { httpsAgent } = require('./httpAgent');
 const { rateLimitedRequest, sleep } = require('./rateLimiter');
 const store = require('./newPairStore');
 const { LAUNCHPAD_LABELS } = require('./newPairLaunchpads');
-const { buildFeatures, scoreToken, authoritiesOpen } = require('./newPairScore');
+const { buildFeatures, scoreToken } = require('./newPairScore');
+const { unlistedReason } = require('./newPairSafety');
 const { dueMarks, buildMark } = require('./newPairReplay');
 
 const MIN = 60_000;
@@ -114,6 +115,8 @@ function mapJupiter(token) {
         devBalancePercentage: num(a.devBalancePercentage),
         devMigrations: num(a.devMigrations),
         devMints: num(a.devMints),
+        // Present only on a token Jupiter flags as suspicious (newPairSafety.js)
+        isSus: a.isSus === true ? true : null,
       },
       organicScore: num(token.organicScore),
       circSupply: nonNeg(token.circSupply),
@@ -377,12 +380,17 @@ function createMarket({
    * `loadSamples(ids)` → Map<tokenId, sample> supplies the latest top-50 sample per
    * token (newPairHolders.js); a token without one is "holders pending".
    */
-  async function scoreActive({ loadSamples = (ids) => require('./newPairHolders').loadLatestSamples(ids), limit = 10_000 } = {}) {
+  async function scoreActive({
+    loadSamples = (ids) => require('./newPairHolders').loadLatestSamples(ids),
+    // Required here, not at the top: newPairSettings requires this module
+    loadBlockedNames = () => require('./newPairSettings').blockedNameSet(),
+    limit = 10_000,
+  } = {}) {
     await store.ensureSchema();
     const at = now();
     const floors = await getFloors();
     const { rows: tokens } = await pool().query(
-      `SELECT id, graduated_at, holder_count, mcap, liquidity, peak_mcap, market, marks FROM newpair_tokens
+      `SELECT id, name, graduated_at, holder_count, mcap, liquidity, peak_mcap, market, marks FROM newpair_tokens
        WHERE status = 'active' AND market_at IS NOT NULL AND (scored_at IS NULL OR scored_at < market_at)
        ORDER BY scored_at NULLS FIRST LIMIT $1`, [limit]);
     if (tokens.length === 0) return { scored: 0, rugged: 0, pending: 0, unlisted: 0, marks: 0 };
@@ -397,14 +405,16 @@ function createMarket({
       if (!series.has(p.token_id)) series.set(p.token_id, []);
       series.get(p.token_id).push({ at: new Date(p.at).getTime(), holders: p.holder_count });
     }
-    const samples = await loadSamples(ids);
+    const [samples, blocked] = await Promise.all([loadSamples(ids), loadBlockedNames()]);
     const out = [];
     const tally = { scored: 0, rugged: 0, pending: 0, unlisted: 0, marks: 0 };
     for (const t of tokens) {
       const token = { graduatedAt: new Date(t.graduated_at).getTime(), holders: t.holder_count, mcap: t.mcap, liquidity: t.liquidity, peakMcap: t.peak_mcap, market: t.market };
       const features = buildFeatures(token, series.get(t.id) || [], samples.get(t.id) || null, { now: at, minLiquidity: floors.minLiquidity });
       const r = scoreToken(features);
-      const unlisted = authoritiesOpen(token) ? 'authority_enabled' : null;
+      // Safety cuts (newPairSafety.js) read the latest sample whatever its age; the score above
+      // drops one older than 36 hours
+      const unlisted = unlistedReason({ name: t.name, market: t.market, sample: samples.get(t.id) || null }, blocked);
       // What the scorer saw as the token passed 1, 3, 7 and 14 days, kept for the replay
       const ageMs = at - token.graduatedAt;
       const marks = {};

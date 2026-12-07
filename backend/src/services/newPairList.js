@@ -29,7 +29,8 @@ const pool = () => { if (!db.pool) throw new Error('Database not available'); re
 const iso = (v) => (v ? new Date(v).toISOString() : null);
 const num = (v) => (v == null ? null : Number(v));
 
-// What a listed token is: found, above the floors at some point, scored, authorities off
+// What a listed token is: found, above the floors at some point, scored, passing the
+// safety cuts (newPairSafety.js: authorities off, name not blocked, holders not fake)
 const LISTED = `t.status = 'active' AND t.unlisted_reason IS NULL AND NOT t.hidden AND t.score IS NOT NULL`;
 const SELECT = `
   SELECT t.*, c.mint_address IS NOT NULL AS curated, COALESCE(c.is_emerging_cult, FALSE) AS emerging_cult,

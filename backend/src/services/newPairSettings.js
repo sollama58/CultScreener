@@ -5,6 +5,8 @@
  *   minMcap, minLiquidity   floors a token must clear to be listed
  *   shortlistSize           how many of the best-scoring tokens get top-50 holder checks
  *   dailyCredits            Helius credits a day for the whole feature
+ *   blockedNames            token names never listed (complete matches, case ignored;
+ *                           newPairSafety.js). Unset means the default spam list.
  *
  * The daily credits can only be lowered here. NEWPAIRS_HELIUS_DAILY_CREDITS in the
  * environment is the ceiling: raising spend is a deliberate change to render.yaml,
@@ -13,6 +15,7 @@
  */
 const db = require('./database');
 const { SETTINGS_KEY, parseFloors } = require('./newPairMarket');
+const { DEFAULT_BLOCKED_NAMES, normalizeName } = require('./newPairSafety');
 
 const DEFAULT_ENV_CREDITS = 10_000;
 const DEFAULT_SHORTLIST = 50;
@@ -22,12 +25,37 @@ const BOUNDS = {
   shortlistSize: [10, 200],
 };
 
+const MAX_BLOCKED_NAMES = 500;
+const MAX_NAME_LENGTH = 100; // newpair_tokens.name is VARCHAR(100)
+
 const int = (v) => (typeof v === 'number' && Number.isInteger(v) ? v : null);
 
 /** The ceiling from the environment (default 10,000). */
 function envDailyCredits(env = process.env) {
   const n = parseInt(env.NEWPAIRS_HELIUS_DAILY_CREDITS, 10);
   return Number.isFinite(n) && n >= 0 ? n : DEFAULT_ENV_CREDITS;
+}
+
+/**
+ * A list of names → the stored form: trimmed, inner spaces collapsed, blanks and
+ * case-insensitive duplicates dropped, first spelling kept. null when it is not a list
+ * of strings within the limits.
+ */
+function cleanNames(list) {
+  if (!Array.isArray(list) || list.length > MAX_BLOCKED_NAMES) return null;
+  const seen = new Set();
+  const out = [];
+  for (const raw of list) {
+    if (typeof raw !== 'string') return null;
+    const name = raw.trim().replace(/\s+/g, ' ');
+    if (!name) continue;
+    if (name.length > MAX_NAME_LENGTH) return null;
+    const key = normalizeName(name);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(name);
+  }
+  return out;
 }
 
 /** Stored JSON → effective settings. Anything missing or out of range falls back to its default. */
@@ -43,11 +71,17 @@ function parse(raw, env = process.env) {
     shortlistSize: size != null && size >= BOUNDS.shortlistSize[0] && size <= BOUNDS.shortlistSize[1] ? size : DEFAULT_SHORTLIST,
     dailyCredits: credits != null && credits >= 0 ? Math.min(credits, ceiling) : ceiling,
     maxDailyCredits: ceiling,
+    blockedNames: cleanNames(stored.blockedNames) ?? [...DEFAULT_BLOCKED_NAMES],
   };
 }
 
 async function get(env = process.env) {
   return parse(await db.getSetting(SETTINGS_KEY).catch(() => null), env);
+}
+
+/** The blocked names in compared form (newPairSafety.normalizeName). */
+async function blockedNameSet(env = process.env) {
+  return new Set((await get(env)).blockedNames.map(normalizeName));
 }
 
 /** Helius credits the feature may spend today: the stored figure, never above the env ceiling. */
@@ -62,7 +96,10 @@ async function dailyCap(env = process.env) {
 async function save(input, env = process.env) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw bad('Settings must be an object');
   const current = await get(env);
-  const next = { minMcap: current.minMcap, minLiquidity: current.minLiquidity, shortlistSize: current.shortlistSize, dailyCredits: current.dailyCredits };
+  const next = {
+    minMcap: current.minMcap, minLiquidity: current.minLiquidity, shortlistSize: current.shortlistSize,
+    dailyCredits: current.dailyCredits, blockedNames: current.blockedNames,
+  };
   for (const key of ['minMcap', 'minLiquidity']) {
     if (input[key] === undefined) continue;
     const v = input[key];
@@ -81,6 +118,11 @@ async function save(input, env = process.env) {
     if (v > ceiling) throw bad(`dailyCredits cannot be above ${ceiling}, the limit set by NEWPAIRS_HELIUS_DAILY_CREDITS`);
     next.dailyCredits = v;
   }
+  if (input.blockedNames !== undefined) {
+    const names = cleanNames(input.blockedNames);
+    if (names == null) throw bad(`blockedNames must be a list of at most ${MAX_BLOCKED_NAMES} names, each up to ${MAX_NAME_LENGTH} characters`);
+    next.blockedNames = names;
+  }
   await db.setSetting(SETTINGS_KEY, JSON.stringify(next));
   return get(env);
 }
@@ -91,4 +133,4 @@ function bad(message) {
   return error;
 }
 
-module.exports = { get, save, parse, dailyCap, envDailyCredits, BOUNDS, DEFAULT_SHORTLIST };
+module.exports = { get, save, parse, dailyCap, blockedNameSet, cleanNames, envDailyCredits, BOUNDS, DEFAULT_SHORTLIST, MAX_BLOCKED_NAMES };
