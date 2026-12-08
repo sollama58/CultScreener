@@ -15,7 +15,6 @@
     performance: document.getElementById('view-performance'),
     tech: document.getElementById('view-tech'),
     emerging: document.getElementById('view-emerging'),
-    newpairs: document.getElementById('view-newpairs'),
     versus: document.getElementById('view-versus')
   };
   var loaded = { diamond: true };
@@ -24,7 +23,6 @@
     if (view === 'performance' && typeof performancePage !== 'undefined') return performancePage;
     if (view === 'tech' && typeof techPage !== 'undefined') return techPage;
     if (view === 'emerging' && typeof emergingPage !== 'undefined') return emergingPage;
-    if (view === 'newpairs' && typeof newPairsPage !== 'undefined') return newPairsPage;
     return null;
   }
 
@@ -34,7 +32,6 @@
     if (view === 'performance' && typeof performancePage !== 'undefined') performancePage.init();
     if (view === 'tech' && typeof techPage !== 'undefined') techPage.init();
     if (view === 'emerging' && typeof emergingPage !== 'undefined') emergingPage.init();
-    if (view === 'newpairs' && typeof newPairsPage !== 'undefined') newPairsPage.init();
     if (view === 'versus' && typeof versusPage !== 'undefined') versusPage.init();
   }
 
@@ -89,11 +86,6 @@
     var page = opts.fromUser ? pageFor(view) : null;
     if (page && page._loadFailed && !page._loading) page.loadData();
     placeIndicator(tab, opts.animate !== false);
-    // The header has a link for this page and one for its New Pairs tab: mark the one on screen
-    var navLinks = document.querySelectorAll('#main-nav .nav-link[href="/"], #main-nav .nav-link[href="/#newpairs"]');
-    Array.prototype.forEach.call(navLinks, function (link) {
-      link.classList.toggle('active', (link.getAttribute('href') === '/#newpairs') === (view === 'newpairs'));
-    });
     if (tab.scrollIntoView && bar.scrollWidth > bar.clientWidth) {
       tab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
@@ -132,8 +124,8 @@
   var hashTab = hashOk ? document.getElementById('tab-' + fromHash) : null;
   show(hashOk && hashTab && !hashTab.hidden ? fromHash : 'diamond', { animate: false });
 
-  // The header's New Pairs link is /#newpairs. Followed from this page it only changes the
-  // hash, so open the tab here; from any other page the block above does it on load.
+  // A link to /#<view> followed from this page only changes the hash, so open the tab here;
+  // from any other page the block above does it on load.
   window.addEventListener('hashchange', function () {
     var view = location.hash.replace('#', '') || 'diamond';
     if (Object.prototype.hasOwnProperty.call(panels, view) && panels[view]) show(view, { animate: true });

@@ -1,6 +1,6 @@
 /**
  * Read-only diagnostics API: the admin panel's diagnostic numbers (Helius credits, detailed
- * health, dashboard counts, New Pairs, King of the Pill) for scripts and agents that hold a key
+ * health, dashboard counts, King of the Pill) for scripts and agents that hold a key
  * instead of an admin session.
  *
  *   GET /api/diagnostics                 index: what is here
@@ -8,7 +8,6 @@
  *                                        month to date and projected (services/heliusCredits.js)
  *   GET /api/diagnostics/health          the /health/detailed report (always 200; read .status)
  *   GET /api/diagnostics/stats           the admin dashboard counts
- *   GET /api/diagnostics/new-pairs       the New Pairs preview and settings (Postgres reads only)
  *   GET /api/diagnostics/king-of-pill    the override, the automatic King and recent reigns
  *
  * Auth: `Authorization: Bearer <DIAGNOSTICS_API_KEY>` (or `X-Diagnostics-Key`). Never a query
@@ -79,7 +78,6 @@ const ROUTES = {
   'helius-credits': 'Helius credit spend: last 31 days by method and by job/route, last 48 hours, month to date and projected. ?fresh=true skips the 30s cache.',
   health: 'Detailed health: database, RPC, cache, Jupiter, circuit breakers, request queues, memory, job queue. Always 200; read .status.',
   stats: 'Admin dashboard counts: submissions, votes, tokens, API keys, watchlist, bug reports.',
-  'new-pairs': 'New Pairs (Emerging Cults finder): the ranked preview, detector health, today\'s Helius spend against the cap, and the settings.',
   'king-of-pill': 'King of the Pill: the override, the automatic King and the last 10 reigns.'
 };
 
@@ -101,13 +99,6 @@ router.get('/health', asyncHandler(async (req, res) => {
 
 router.get('/stats', asyncHandler(async (req, res) => {
   res.json(await db.getAdminStats());
-}));
-
-router.get('/new-pairs', asyncHandler(async (req, res) => {
-  const newPairAdmin = require('../services/newPairAdmin');
-  const newPairSettings = require('../services/newPairSettings');
-  const [preview, settings] = await Promise.all([newPairAdmin.preview(), newPairSettings.get()]);
-  res.json({ preview, settings, bounds: newPairSettings.BOUNDS });
 }));
 
 router.get('/king-of-pill', asyncHandler(async (req, res) => {

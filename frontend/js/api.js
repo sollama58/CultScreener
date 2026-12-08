@@ -616,31 +616,6 @@ const api = {
     }
   },
 
-  // New Pairs (the Emerging Cults finder): one ranked list per window. The server rebuilds it
-  // at most once a minute, so a minute here costs nothing in freshness; ages on the page keep
-  // ticking from the read times in the payload. One attempt: the tab has its own retry.
-  newPairs: {
-    async list(window = '7d') {
-      return apiCache.getOrFetch(
-        `newpairs:list:${window}`,
-        () => api.request(`/api/new-pairs?window=${encodeURIComponent(window)}`, { retries: 1, noGlobalBackoff: true }),
-        60 * 1000,
-        true
-      );
-    },
-
-    // One token for the lite page (pair.html): { curated: true } for a curated mint, the full
-    // payload otherwise, 404 NOT_LISTED when the finder does not list it.
-    async token(mint) {
-      return apiCache.getOrFetch(
-        `newpairs:token:${mint}`,
-        () => api.request(`/api/new-pairs/${encodeURIComponent(mint)}`, { retries: 1, noGlobalBackoff: true }),
-        60 * 1000,
-        true
-      );
-    }
-  },
-
   // Watchlist endpoints
   watchlist: {
     async get(wallet) {

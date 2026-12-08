@@ -187,24 +187,20 @@ const RECURRING_JOBS = [
   { id: 'record-holder-counts', queue: QUEUE_NAMES.ANALYTICS, repeat: { pattern: '5 0 * * *', tz: 'UTC' }, catchUp: true },
   // Daily Diamond Hands scores and the King of the Pill, 00:20 UTC
   { id: 'crown-king-of-pill', queue: QUEUE_NAMES.ANALYTICS, repeat: { pattern: '20 0 * * *', tz: 'UTC' }, catchUp: true },
-  // New Pairs: read newly graduated tokens off the launchpad markers
-  { id: 'newpairs-discover', queue: QUEUE_NAMES.ANALYTICS, repeat: { every: 5 * 60 * 1000 }, phaseMs: 151_000 },
-  // New Pairs: Jupiter market data and holder counts for every listed token (no Helius)
-  { id: 'newpairs-market', queue: QUEUE_NAMES.ANALYTICS, repeat: { every: 10 * 60 * 1000 }, phaseMs: 263_000 },
-  // New Pairs: another look at tokens that graduated below the floors
-  { id: 'newpairs-recheck', queue: QUEUE_NAMES.ANALYTICS, repeat: { every: 30 * 60 * 1000 }, phaseMs: 412_000 },
-  // New Pairs: top-50 holder checks for the shortlist (Helius, under the feature's daily cap)
-  { id: 'newpairs-holders', queue: QUEUE_NAMES.ANALYTICS, repeat: { every: 30 * 60 * 1000 }, phaseMs: 536_000 },
-  // New Pairs: archive and delete tokens past the 14-day window, 00:35 UTC
-  { id: 'newpairs-prune', queue: QUEUE_NAMES.ANALYTICS, repeat: { pattern: '35 0 * * *', tz: 'UTC' }, catchUp: true },
   // Expired admin sessions, at :00 and :30
   { id: 'cleanup-sessions', queue: QUEUE_NAMES.MAINTENANCE, repeat: { pattern: '0,30 * * * *' } },
 ];
 
 // Schedulers that used to exist and are removed if still found in Redis.
 // warm-conviction only ever acted on curated tokens, which warm-curated-conviction covers.
+// The newpairs-* jobs went with the New Pairs feature, which moved to TrenchScanner (2026-12-08).
 const RETIRED_JOBS = [
   { id: 'warm-conviction', queue: QUEUE_NAMES.ANALYTICS },
+  { id: 'newpairs-discover', queue: QUEUE_NAMES.ANALYTICS },
+  { id: 'newpairs-market', queue: QUEUE_NAMES.ANALYTICS },
+  { id: 'newpairs-recheck', queue: QUEUE_NAMES.ANALYTICS },
+  { id: 'newpairs-holders', queue: QUEUE_NAMES.ANALYTICS },
+  { id: 'newpairs-prune', queue: QUEUE_NAMES.ANALYTICS },
 ];
 
 /**

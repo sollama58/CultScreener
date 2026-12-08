@@ -76,7 +76,7 @@ test('the index lists every endpoint', async () => {
   const res = await fetch(url('/'), { headers: { Authorization: `Bearer ${KEY}` } });
   const body = await res.json();
   assert.strictEqual(body.readOnly, true);
-  for (const p of ['helius-credits', 'health', 'stats', 'new-pairs', 'king-of-pill']) {
+  for (const p of ['helius-credits', 'health', 'stats', 'king-of-pill']) {
     assert.ok(body.endpoints[`/api/diagnostics/${p}`], p);
   }
 });
