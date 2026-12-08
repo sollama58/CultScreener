@@ -18,9 +18,6 @@ const HELIUS_API_KEY = process.env.HELIUS_API_KEY;
 // Helius only: rpcCall never talks to a free or public RPC (project rule). The public
 // mainnet RPC used to be the outage failover; it answers getTransactionsForAddress with
 // -32601, which latched the hold-time backfill onto the 100-credit legacy path.
-// The one user of free RPCs is New Pairs discovery, through its own client
-// (freeRpc.js) with its own endpoints, limiter and breaker: nothing here fails over
-// to it, and it is never added to this list.
 const RPC_ENDPOINTS = [
   // Primary: Helius with key in URL (if configured)
   HELIUS_API_KEY && `https://mainnet.helius-rpc.com/?api-key=${HELIUS_API_KEY}`,

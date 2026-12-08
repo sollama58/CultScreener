@@ -102,25 +102,6 @@ const SCHEDULE_CHECK_MS = 5 * 60 * 1000;
 let scheduleCheckTimer = null;
 
 // Job processors
-/**
- * Wrapper for the New Pairs jobs: always on (the NEWPAIRS_ENABLED switch was removed on
- * 2026-11-27 at the owner's request), one run of each at
- * a time (the lock outlives a run that overlaps the next tick), and never throws,
- * because a BullMQ retry would only repeat the same reads minutes before the next run.
- */
-async function newPairsJob(name, lockMs, fn) {
-  const lockKey = `newpairs:${name}:lock`;
-  if (!(await cache.setNX(lockKey, Date.now(), lockMs))) return { skipped: 'previous run still going' };
-  try {
-    return await fn();
-  } catch (err) {
-    console.error(`[NewPairs] ${name} failed:`, err.message);
-    return { error: err.message };
-  } finally {
-    await cache.delete(lockKey).catch(() => {});
-  }
-}
-
 const jobProcessors = {
   // ==========================================
   // Maintenance Jobs
@@ -741,74 +722,6 @@ const jobProcessors = {
     }
     return kingOfPill.runDailyCrowning();
   },
-
-  /**
-   * New Pairs discovery (services/newPairDiscover.js): store every token that
-   * graduated from a launchpad since the last run.
-   * Reads public RPCs for free; Helius only for the first backfill, a long catch-up
-   * or as a paced fallback, under the feature's own daily credit cap. One run at a
-   * time (the lock outlives a run that overlaps the next tick), and it never throws:
-   * a retry would only repeat the same reads.
-   */
-  'newpairs-discover': () => newPairsJob('discover', 4 * 60 * 1000, async () => {
-    const result = await require('./services/newPairDiscover').run({ timeBudgetMs: 170_000 });
-    for (const d of result.detectors) {
-      console.log(`[NewPairs] ${d.detector}: source=${d.source} read=${d.read} found=${d.found} unhandled=${d.unhandled} credits=${d.credits}${d.error ? ` error=${d.error}` : ''}`);
-    }
-    // First Jupiter read of what was just found: name, market data, above the floors or not
-    const filed = await require('./services/newPairMarket').fileNewTokens();
-    console.log(`[NewPairs] filed: active=${filed.active} below_floor=${filed.below} deleted=${filed.deleted} waiting=${filed.waiting} jupiter_calls=${filed.calls}${filed.error ? ` error=${filed.error}` : ''}`);
-    return { ...result, filed };
-  }),
-
-  /**
-   * New Pairs cheap tier (services/newPairMarket.js): re-read every listed token from
-   * Jupiter (DexScreener if Jupiter fails) and append to its stored series. No Helius.
-   */
-  'newpairs-market': () => newPairsJob('market', 9 * 60 * 1000, async () => {
-    const market = require('./services/newPairMarket');
-    const r = await market.refreshMarket({ deadline: Date.now() + 8 * 60 * 1000 });
-    console.log(`[NewPairs] market: due=${r.due} refreshed=${r.refreshed} live=${r.live} under_floor=${r.underFloor} missing=${r.missing} points=${r.points} source=${r.source} jupiter_calls=${r.jupiterCalls} dexscreener_calls=${r.dexScreenerCalls}${r.error ? ` error=${r.error}` : ''}`);
-    // Score what was just refreshed (pure math over stored rows)
-    const scored = await market.scoreActive();
-    console.log(`[NewPairs] scored=${scored.scored} rugged=${scored.rugged} holders_pending=${scored.pending} unlisted=${scored.unlisted}`);
-    return { ...r, scored };
-  }),
-
-  /**
-   * New Pairs top-50 holder tier (services/newPairHolders.js): check who holds the
-   * shortlisted tokens that are due (every 6h in a token's first 3 days, then every
-   * 12h). The only New Pairs job that spends Helius credits by design: about 4 a
-   * check, one token at a time, under the feature's daily cap.
-   */
-  'newpairs-holders': () => newPairsJob('holders', 8 * 60 * 1000, async () => {
-    const r = await require('./services/newPairHolders').run({ deadline: Date.now() + 6 * 60 * 1000 });
-    console.log(`[NewPairs] holders: shortlist=${r.shortlist} due=${r.due} checked=${r.checked} failed=${r.failed} credits=${r.credits}${r.dryRun ? ' (dry run)' : ''}${r.stopped ? ` stopped=${r.stopped}` : ''}`);
-    // The new samples change scores now, not at the next market run
-    const scored = r.checked ? await require('./services/newPairMarket').scoreActive() : { scored: 0 };
-    return { ...r, scored: scored.scored };
-  }),
-
-  /**
-   * New Pairs: another look at tokens that graduated below the floors (+1h, +6h, +24h,
-   * +3d), so a late bloomer still gets listed. No Helius.
-   */
-  'newpairs-recheck': () => newPairsJob('recheck', 10 * 60 * 1000, async () => {
-    const r = await require('./services/newPairMarket').recheck();
-    console.log(`[NewPairs] recheck: now_active=${r.active} still_below=${r.below} deleted=${r.deleted} jupiter_calls=${r.calls}${r.error ? ` error=${r.error}` : ''}`);
-    return r;
-  }),
-
-  /**
-   * New Pairs, daily: tokens past the 14-day window get one archive row (their marks
-   * and outcome, kept 180 days for tuning the weights) and are deleted with their
-   * points and holder samples. Postgres only.
-   */
-  'newpairs-prune': () => newPairsJob('prune', 10 * 60 * 1000, async () => {
-    const r = await require('./services/newPairPrune').run();
-    console.log(`[NewPairs] prune: archived=${r.archived} deleted=${r.deleted} archive_expired=${r.archiveExpired}`);
-    return r;
-  }),
 
   /**
    * Daily safety net for holder count history. Points are written by holder
