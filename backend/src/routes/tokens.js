@@ -11,6 +11,7 @@ const { BURN_WALLETS, LP_AUTHORITIES, SYSTEM_PROGRAM_ID } = require('../constant
 const holderPipeline = require('../services/holderPipeline');
 const holderCounts = require('../services/holderCounts');
 const priceChanges = require('../services/priceChanges');
+const benchmarks = require('../services/benchmarks');
 const { resolveMintDecimals } = require('../services/mintDecimals');
 const { inferSplBurn } = require('../services/splBurn');
 const axios = require('axios');
@@ -1425,58 +1426,10 @@ router.get('/king-of-pill', asyncHandler(async (req, res) => {
   res.json(result || { token: null });
 }));
 
-// GET /api/tokens/benchmarks - SOL and BTC 24h price change used by the "vs SOL" tab
-// Cached 5 minutes — CoinGecko simple/price endpoint, free tier, no key required.
+// GET /api/tokens/benchmarks - SOL and BTC price and 24h change used by the "vs SOL" tab.
+// Sources, fallbacks and caching are in services/benchmarks.js.
 router.get('/benchmarks', asyncHandler(async (req, res) => {
-  const cacheKey    = 'benchmarks:sol-btc';
-  const lastGoodKey = 'benchmarks:sol-btc:last-good';
-
-  try {
-    // getOrSet: concurrent misses share one CoinGecko call. The last-good fallback stays
-    // on the catch path below so stale data is never cached under the 5-minute key.
-    const result = await cache.getOrSet(cacheKey, async () => {
-      // Public CoinGecko API (a few req/min per IP): spaced by the default limiter
-      const response = await rateLimitedRequest('coingeckoPublic', () => axios.get(
-        'https://api.coingecko.com/api/v3/simple/price',
-        {
-          params: { ids: 'solana,bitcoin', vs_currencies: 'usd', include_24hr_change: true },
-          timeout: 8000,
-          headers: { Accept: 'application/json' }
-        }
-      ));
-      const data = response.data || {};
-
-      // Merge with last-good data so a partial response (price OK, change null) doesn't
-      // wipe a previously-known price_change_24h value out of the active cache.
-      const lastGood = await cache.get(lastGoodKey);
-      const result = {
-        sol: {
-          price: data.solana?.usd ?? lastGood?.sol?.price ?? null,
-          priceChange24h: data.solana?.usd_24h_change ?? lastGood?.sol?.priceChange24h ?? null
-        },
-        btc: {
-          price: data.bitcoin?.usd ?? lastGood?.btc?.price ?? null,
-          priceChange24h: data.bitcoin?.usd_24h_change ?? lastGood?.btc?.priceChange24h ?? null
-        },
-        updatedAt: Date.now(),
-      };
-      // Keep a long-lived copy so CoinGecko outages can serve stale-but-real data
-      if (result.sol.price != null || result.btc.price != null) {
-        await cache.set(lastGoodKey, result, TTL.DAY);
-      }
-      return result;
-    }, TTL.LONG);
-    res.json(result);
-  } catch (err) {
-    console.warn('[benchmarks] CoinGecko fetch failed:', err.message);
-    // Prefer stale real data over nulls — the frontend will display it with existing context
-    const lastGood = await cache.get(lastGoodKey);
-    if (lastGood) {
-      console.warn('[benchmarks] Serving last-known-good benchmark data');
-      return res.json(lastGood);
-    }
-    res.json({ sol: { price: null, priceChange24h: null }, btc: { price: null, priceChange24h: null } });
-  }
+  res.json(await benchmarks.getBenchmarks());
 }));
 
 // GET /api/tokens/spikes - Detect established tokens (>1d old) with unusual activity spikes

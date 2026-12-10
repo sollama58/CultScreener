@@ -119,6 +119,13 @@ const RATE_LIMITS = {
     burstLimit: 30,
     burstWindow: 60000
   },
+  // Coinbase Exchange's public market data, the vs SOL benchmark backup: about 10/sec per IP
+  coinbasePublic: {
+    minInterval: 150,
+    maxJitter: 50,
+    burstLimit: 5,
+    burstWindow: 1000
+  },
   default: {
     minInterval: 100,
     maxJitter: 50,

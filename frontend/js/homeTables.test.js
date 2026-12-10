@@ -107,3 +107,40 @@ test('the vs SOL share list takes up to ten, best first, skipping tokens with no
   assert.strictEqual(top[0]._vsSol, 34);
   assert.deepStrictEqual(v._getTop3().map(t => t.mintAddress), ['M12', 'M11', 'M10']);
 });
+
+test('vs SOL keeps a good benchmark when a refetch answers nulls for it', () => {
+  const { ctx } = load(() => ({ tokens: [], total: 0 }));
+  const v = ctx.versusPage;
+  v.benchmarks = { sol: { price: 60, priceChange24h: -2 }, btc: { price: 48000, priceChange24h: -4 } };
+  v._mergeBenchmarks({ sol: { price: null, priceChange24h: null }, btc: { price: 47000, priceChange24h: -5 } });
+  assert.strictEqual(v.benchmarks.sol.priceChange24h, -2);
+  assert.strictEqual(v.benchmarks.btc.priceChange24h, -5);
+  v._mergeBenchmarks(null);
+  assert.strictEqual(v.benchmarks.btc.price, 47000);
+});
+
+test('vs SOL refetches missing benchmarks on a timer, then stops once they arrive', async () => {
+  const { ctx } = load(() => ({ tokens: [], total: 0 }));
+  const timers = [];
+  ctx.setTimeout = (fn, ms) => { timers.push({ fn, ms }); return timers.length; };
+  ctx.clearTimeout = () => {};
+  let answer = { sol: { price: null, priceChange24h: null }, btc: { price: null, priceChange24h: null } };
+  ctx.api.request = async () => answer;
+  const v = ctx.versusPage;
+  let renders = 0;
+  v.renderBenchmarkBar = () => {}; v.renderPodium = () => {}; v.render = () => { renders++; };
+  v.benchmarks = { sol: null, btc: null };
+
+  v._retryBenchmarksIfMissing();
+  assert.deepStrictEqual(timers.map(t => t.ms), [15000]);
+
+  await v.refreshBenchmarks();
+  assert.deepStrictEqual(timers.map(t => t.ms), [15000, 30000], 'still missing, so it waits longer');
+
+  answer = { sol: { price: 60, priceChange24h: -2 }, btc: { price: 48000, priceChange24h: -4 } };
+  await v.refreshBenchmarks();
+  assert.strictEqual(v.benchmarks.sol.price, 60);
+  assert.ok(renders >= 1, 'the table is drawn again with the vs SOL figures');
+  assert.strictEqual(timers.length, 2, 'no further retry once both are in');
+  assert.strictEqual(v._benchmarkRetry, 0);
+});

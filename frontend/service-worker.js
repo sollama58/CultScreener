@@ -107,7 +107,9 @@
 // api.js v22, tokenDetail.js v42, holderBehavior.js v15.
 // v100: New Pairs removed (it lives on TrenchScanner now) - no more js/newPairs.js,
 // js/pairDetail.js, css/pair.css; api.js v23, tokenDetail.js v43, mainViewTabs.js v6, home.css v8.
-const CACHE_VERSION = 'holdex-v100';
+// v101: vs SOL refetches missing SOL/BTC prices instead of showing -- until a reload -
+// versus.js v22, mainViewTabs.js v7.
+const CACHE_VERSION = 'holdex-v101';
 // v86: token page keeps '--' for market data a price-only retry can't fill, and Circulating
 // subtracts locked and burn-wallet supply - tokenDetail.js v36.
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
@@ -129,8 +131,8 @@ const APP_SHELL = [
   '/js/conviction.js?v=23',
   '/js/tech.js?v=7',
   '/js/emerging.js?v=7',
-  '/js/versus.js?v=21',
-  '/js/mainViewTabs.js?v=6',
+  '/js/versus.js?v=22',
+  '/js/mainViewTabs.js?v=7',
   '/js/versusShot.js?v=1',
   '/js/kotpShot.js?v=3',
   '/js/kotp.js?v=8',
