@@ -76,10 +76,14 @@
       if (panels[k]) panels[k].style.display = k === view ? '' : 'none';
     });
     warm(view);
-    // vs SOL can come back empty when its first load failed; try again on revisit.
-    if (view === 'versus' && typeof versusPage !== 'undefined' && !versusPage._loading &&
-        versusPage.tokens && versusPage.tokens.length === 0 && opts.fromUser) {
-      versusPage.loadData();
+    // vs SOL can come back empty when its first load failed; try again on revisit. A table
+    // that loaded without its SOL/BTC prices refetches just those.
+    if (view === 'versus' && typeof versusPage !== 'undefined' && !versusPage._loading && opts.fromUser) {
+      if (versusPage.tokens && versusPage.tokens.length === 0) {
+        versusPage.loadData();
+      } else if (versusPage._loaded && !versusPage._benchmarksComplete()) {
+        versusPage.refreshBenchmarks();
+      }
     }
     // The other lazy views load once; after a failed load, a click on the tab tries again
     // (their error messages say so) instead of leaving the error up until a page reload.

@@ -89,30 +89,23 @@ const versusPage = {
     try {
       // Fetch benchmarks directly (bypasses apiCache) when we have no valid data yet,
       // so a stale frontend-cache entry with all-null values can't permanently block us.
-      const hasPriorData = this.benchmarks.sol?.priceChange24h != null
-                        || this.benchmarks.btc?.priceChange24h != null;
-      const benchmarksFetch = hasPriorData
+      const benchmarksFetch = this._benchmarksComplete()
         ? api.tokens.benchmarks()
         : api.request('/api/tokens/benchmarks');
 
       const [leaderboard, benchmarks] = await Promise.all([
         tokenTable.loadBoard(),
-        benchmarksFetch,
+        // A failed benchmark fetch still lets the table load; the retry below fills the prices
+        benchmarksFetch.catch(err => { console.warn('[versusPage] benchmarks failed:', err && err.message); return null; }),
       ]);
 
-      const freshBenchmarks = benchmarks || { sol: null, btc: null };
-      // Only replace benchmarks when the new data is actually valid — if CoinGecko is
-      // temporarily down the response comes back with all-null fields, and we should
-      // keep whatever previously-good data we already have in memory rather than
-      // wiping it out and showing -- for every vs-SOL/BTC column
-      const hasValidData = freshBenchmarks.sol?.priceChange24h != null
-                        || freshBenchmarks.btc?.priceChange24h != null;
-      if (hasValidData) this.benchmarks = freshBenchmarks;
+      this._mergeBenchmarks(benchmarks);
       this.tokens = [...(leaderboard?.tokens || [])];
 
       this.renderBenchmarkBar();
       this.renderPodium();
       this.render();
+      this._retryBenchmarksIfMissing();
 
       if (statusEl) {
         // Liveness, not the SOL figure. This pill used to repeat the benchmark bar's
@@ -140,6 +133,62 @@ const versusPage = {
     } finally {
       this._loading = false;
     }
+  },
+
+  _benchmarksComplete() {
+    return this.benchmarks.sol?.priceChange24h != null && this.benchmarks.btc?.priceChange24h != null;
+  },
+
+  // Takes each asset that came back with a 24h change and keeps the one already held otherwise:
+  // when an upstream is briefly down the API can answer with nulls, and those should not wipe
+  // out good prices and turn every vs SOL / vs BTC cell into --.
+  _mergeBenchmarks(fresh) {
+    const next = { ...this.benchmarks };
+    for (const asset of ['sol', 'btc']) {
+      if (fresh && fresh[asset] && fresh[asset].priceChange24h != null) next[asset] = fresh[asset];
+    }
+    this.benchmarks = next;
+  },
+
+  // The prices used to load once: if that answer had no SOL or BTC figures, the tab showed --
+  // until a full page reload (re-selecting the tab only retried when the table was empty).
+  // Now a missing benchmark is fetched again after 15s, 30s and 60s, and on each revisit.
+  _benchmarkRetryDelays: [15000, 30000, 60000],
+  _benchmarkRetry: 0,
+  _benchmarkTimer: null,
+
+  _retryBenchmarksIfMissing() {
+    clearTimeout(this._benchmarkTimer);
+    this._benchmarkTimer = null;
+    if (this._benchmarksComplete()) {
+      this._benchmarkRetry = 0;
+      return;
+    }
+    const delay = this._benchmarkRetryDelays[this._benchmarkRetry];
+    if (delay == null) return;
+    this._benchmarkRetry++;
+    this._benchmarkTimer = setTimeout(() => this.refreshBenchmarks(), delay);
+  },
+
+  async refreshBenchmarks() {
+    clearTimeout(this._benchmarkTimer);
+    this._benchmarkTimer = null;
+    if (this._loading || this._refreshingBenchmarks) return;
+    this._refreshingBenchmarks = true;
+    try {
+      const had = this._benchmarksComplete();
+      this._mergeBenchmarks(await api.request('/api/tokens/benchmarks'));
+      if (!had) {
+        this.renderBenchmarkBar();
+        this.renderPodium();
+        this.render();
+      }
+    } catch (err) {
+      console.warn('[versusPage] benchmark retry failed:', err && err.message);
+    } finally {
+      this._refreshingBenchmarks = false;
+    }
+    this._retryBenchmarksIfMissing();
   },
 
   renderBenchmarkBar() {
