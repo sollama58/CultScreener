@@ -112,7 +112,10 @@
 // v102: Arcade redesign - one home board (new js/homeBoard.js) replaces the five home tabs
 // (conviction.js, tech.js, emerging.js, mainViewTabs.js removed); arcade header on every page -
 // styles.css v30, home.css v9, kotp.js v9, versus.js v23.
-const CACHE_VERSION = 'holdex-v102';
+// v103: one Share image for every board ranking, the Top 10 by whatever the board is ranked by -
+// new js/boardShot.js replaces js/performance.js, js/versus.js and js/versusShot.js; homeBoard.js v2,
+// home.css v10.
+const CACHE_VERSION = 'holdex-v103';
 // v86: token page keeps '--' for market data a price-only retry can't fill, and Circulating
 // subtracts locked and burn-wallet supply - tokenDetail.js v36.
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
@@ -124,16 +127,15 @@ const API_CACHE = `${CACHE_VERSION}-api`;
 // always get fresh markup (which references versioned ?v=N asset URLs).
 const APP_SHELL = [
   '/css/styles.css?v=30',
-  '/css/home.css?v=9',
+  '/css/home.css?v=10',
   '/css/token.css?v=11',
   '/js/config.js?v=5',
   '/js/api.js?v=23',
   '/js/deviceLink.js?v=4',
   '/js/wallet.js?v=7',
   '/js/tokenTable.js?v=10',
-  '/js/homeBoard.js?v=1',
-  '/js/versus.js?v=23',
-  '/js/versusShot.js?v=1',
+  '/js/homeBoard.js?v=2',
+  '/js/boardShot.js?v=1',
   '/js/kotpShot.js?v=3',
   '/js/kotp.js?v=9',
   '/js/tokenDetail.js?v=43',
@@ -145,7 +147,6 @@ const APP_SHELL = [
   '/js/holderBehavior.js?v=15',
   '/js/announcements.js?v=2',
   '/js/pwa.js?v=3',
-  '/js/performance.js?v=31',
   '/icons/icon.svg',
 ];
 

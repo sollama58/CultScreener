@@ -1,7 +1,7 @@
 /**
  * Home page tables (run with: node --test frontend/js/homeTables.test.js).
  * The leaderboard is read past its 100-row page cap, random-order tables get no top-3 highlight,
- * and the vs SOL podium is ranked by vs SOL whatever the table is sorted by.
+ * and the board's share image takes the Top 10 as the board ranks it.
  */
 const { test } = require('node:test');
 const assert = require('node:assert');
@@ -10,7 +10,6 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const TOKEN_TABLE = fs.readFileSync(path.join(__dirname, 'tokenTable.js'), 'utf8');
-const VERSUS = fs.readFileSync(path.join(__dirname, 'versus.js'), 'utf8');
 
 function load(board) {
   const calls = [];
@@ -27,7 +26,7 @@ function load(board) {
     utils: { escapeHtml: s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;') }
   };
   vm.createContext(ctx);
-  vm.runInContext(TOKEN_TABLE + '\nthis.tokenTable = tokenTable;\n' + VERSUS + '\nthis.versusPage = versusPage;', ctx);
+  vm.runInContext(TOKEN_TABLE + '\nthis.tokenTable = tokenTable;', ctx);
   return { ctx, calls };
 }
 
@@ -77,70 +76,67 @@ test('a plain rank cell has no top-3 highlight', () => {
   assert.doesNotMatch(ctx.tokenTable.rankCell(1, { plain: true }), /tt-rank-top/);
 });
 
-test('the vs SOL top 3 ignores the table sort', () => {
-  const { ctx } = load(() => ({ tokens: [], total: 0 }));
-  const v = ctx.versusPage;
-  v.benchmarks = { sol: { priceChange24h: 0 }, btc: null };
-  v.tokens = [
-    { mintAddress: 'A', priceChange24h: 5, marketCap: 1 },
-    { mintAddress: 'B', priceChange24h: -20, marketCap: 9 },
-    { mintAddress: 'C', priceChange24h: 30, marketCap: 2 },
-    { mintAddress: 'D', priceChange24h: 10, marketCap: 8 },
-    { mintAddress: 'E', priceChange24h: null, marketCap: 99 },
-  ];
-  for (const [field, dir] of [['vsSol', 'desc'], ['vsSol', 'asc'], ['mcap', 'desc'], ['holders', 'asc']]) {
-    v._sortField = field;
-    v._sortDir = dir;
-    assert.deepStrictEqual(v._getTop3().map(t => t.mintAddress), ['C', 'D', 'A'], `${field} ${dir}`);
-  }
+// The board's share image: the Top 10 as the board ranks it, whatever the ranking
+function loadBoard() {
+  const src = fs.readFileSync(path.join(__dirname, 'homeBoard.js'), 'utf8');
+  const shot = fs.readFileSync(path.join(__dirname, 'boardShot.js'), 'utf8');
+  const ctx = { console, document: { addEventListener() {} }, tokenTable: { athPct: () => null } };
+  vm.createContext(ctx);
+  vm.runInContext(src + '\nthis.homeBoard = homeBoard;\n' + shot + '\nthis.boardShot = boardShot;', ctx);
+  const b = ctx.homeBoard;
+  const mcap = { value: '', selectedIndex: 0, options: [{ text: 'Any MCap' }] };
+  const search = { value: '' };
+  b.root = { querySelector: sel => (sel === '#board-mcap' ? mcap : sel === '#board-search' ? search : null) };
+  return { b, mcap, search, shot: ctx.boardShot };
+}
+
+const rows = [
+  { mintAddress: 'A', name: 'A', diamondHandsScore: 70, holders: 500, _originalIndex: 0 },
+  { mintAddress: 'B', name: 'B', diamondHandsScore: null, holders: 900, _originalIndex: 1 },
+  { mintAddress: 'C', name: 'C', diamondHandsScore: 90, holders: 100, _originalIndex: 2 },
+];
+
+test('the share list follows the board ranking and leaves out tokens with no figure', () => {
+  const { b } = loadBoard();
+  b.sort = 'dh';
+  b.dir = 'desc';
+  b._rows = b.sortRows(rows.slice());
+  const spec = b.shareSpec();
+  assert.deepStrictEqual(spec.list.map(t => t.mintAddress), ['C', 'A']);
+  assert.deepStrictEqual(spec.list.map(t => t._v), [90, 70]);
+  assert.strictEqual(spec.rankLabel, 'Diamond Hands');
+  assert.strictEqual(spec.asc, false);
+  assert.strictEqual(spec.scope, 'All tokens');
+
+  b.sort = 'holders';
+  b._rows = b.sortRows(rows.slice());
+  assert.deepStrictEqual(b.shareSpec().list.map(t => t.mintAddress), ['B', 'A', 'C']);
+  assert.strictEqual(b.shareSpec().rankLabel, 'Holders');
 });
 
-test('the vs SOL share list takes up to ten, best first, skipping tokens with no change', () => {
-  const { ctx } = load(() => ({ tokens: [], total: 0 }));
-  const v = ctx.versusPage;
-  v.benchmarks = { sol: { priceChange24h: 2 }, btc: null };
-  v.tokens = Array.from({ length: 14 }, (_, i) => ({ mintAddress: `M${i}`, priceChange24h: i === 13 ? null : i * 3 }));
-  v._sortField = 'mcap';
-  const top = v._getTop(10);
-  assert.strictEqual(top.length, 10);
-  assert.deepStrictEqual(top.slice(0, 3).map(t => t.mintAddress), ['M12', 'M11', 'M10']);
-  assert.strictEqual(top[0]._vsSol, 34);
-  assert.deepStrictEqual(v._getTop3().map(t => t.mintAddress), ['M12', 'M11', 'M10']);
+test('the share title names a column ranking and the direction, and the tag names the list and filters', () => {
+  const { b, mcap, search } = loadBoard();
+  b.sort = 'mcap';
+  b.dir = 'asc';
+  b.list = 'tech';
+  mcap.value = '1000000-10000000';
+  mcap.selectedIndex = 1;
+  mcap.options.push({ text: '$1M - $10M' });
+  search.value = 'cat';
+  b._rows = [];
+  const spec = b.shareSpec();
+  assert.strictEqual(spec.rankLabel, 'Market cap');
+  assert.strictEqual(spec.asc, true);
+  assert.strictEqual(spec.scope, 'Tech · $1M - $10M · Filtered');
 });
 
-test('vs SOL keeps a good benchmark when a refetch answers nulls for it', () => {
-  const { ctx } = load(() => ({ tokens: [], total: 0 }));
-  const v = ctx.versusPage;
-  v.benchmarks = { sol: { price: 60, priceChange24h: -2 }, btc: { price: 48000, priceChange24h: -4 } };
-  v._mergeBenchmarks({ sol: { price: null, priceChange24h: null }, btc: { price: 47000, priceChange24h: -5 } });
-  assert.strictEqual(v.benchmarks.sol.priceChange24h, -2);
-  assert.strictEqual(v.benchmarks.btc.priceChange24h, -5);
-  v._mergeBenchmarks(null);
-  assert.strictEqual(v.benchmarks.btc.price, 47000);
-});
-
-test('vs SOL refetches missing benchmarks on a timer, then stops once they arrive', async () => {
-  const { ctx } = load(() => ({ tokens: [], total: 0 }));
-  const timers = [];
-  ctx.setTimeout = (fn, ms) => { timers.push({ fn, ms }); return timers.length; };
-  ctx.clearTimeout = () => {};
-  let answer = { sol: { price: null, priceChange24h: null }, btc: { price: null, priceChange24h: null } };
-  ctx.api.request = async () => answer;
-  const v = ctx.versusPage;
-  let renders = 0;
-  v.renderBenchmarkBar = () => {}; v.renderPodium = () => {}; v.render = () => { renders++; };
-  v.benchmarks = { sol: null, btc: null };
-
-  v._retryBenchmarksIfMissing();
-  assert.deepStrictEqual(timers.map(t => t.ms), [15000]);
-
-  await v.refreshBenchmarks();
-  assert.deepStrictEqual(timers.map(t => t.ms), [15000, 30000], 'still missing, so it waits longer');
-
-  answer = { sol: { price: 60, priceChange24h: -2 }, btc: { price: 48000, priceChange24h: -4 } };
-  await v.refreshBenchmarks();
-  assert.strictEqual(v.benchmarks.sol.price, 60);
-  assert.ok(renders >= 1, 'the table is drawn again with the vs SOL figures');
-  assert.strictEqual(timers.length, 2, 'no further retry once both are in');
-  assert.strictEqual(v._benchmarkRetry, 0);
+test('the share image writes each ranking in its own units', () => {
+  const { shot } = loadBoard();
+  const { metric, fmtPct, fmtMcap } = shot._test;
+  assert.strictEqual(metric('dh').fmt(94.12), '94.1');
+  assert.strictEqual(metric('held').fmt(58.6), '59%');
+  assert.strictEqual(metric('holders').fmt(117959), '117,959');
+  assert.strictEqual(fmtPct(6245.4), '+6,245%');
+  assert.strictEqual(fmtPct(-8.43), '-8.4%');
+  assert.strictEqual(fmtMcap(15290000), '$15.3M');
 });

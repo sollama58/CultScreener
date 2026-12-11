@@ -1,4 +1,4 @@
-/* global api, utils, tokenTable, wallet, toast, performancePage, versusPage, latencyTracker */
+/* global api, utils, tokenTable, wallet, toast, boardShot, latencyTracker */
 // The home page board (2026-12-11, the "Arcade board" redesign). One table replaces the five
 // home tabs it grew out of: Diamond Hands, Performance, Tech, Emerging and vs SOL.
 //
@@ -60,10 +60,6 @@ const homeBoard = {
     { key: 'holders', lens: true, wide: true },
     { key: 'held', lens: true },
   ],
-
-  // The share image each lens offers: the performance Top 10 card for the since-listing lenses,
-  // the vs SOL Top 3 / Top 10 image for vs SOL. Diamond Hands shares through King of the Pill.
-  SHARES: { ath: 'perf', now: 'perf', vssol: 'versus' },
 
   // ── values ──────────────────────────────────────────────
 
@@ -451,10 +447,7 @@ const homeBoard = {
       const on = this.sort === k;
       return `<button type="button" class="board-lens${on ? ' on' : ''}" data-lens="${k}" aria-pressed="${on}" title="${tokenTable.esc(this.LENSES[k].title)}">${this.LENSES[k].label}</button>`;
     }).join('');
-    const share = this.root.querySelector('#board-share');
-    const kind = this.SHARES[this.sort];
-    share.hidden = !kind;
-    share.title = kind === 'versus' ? 'Share an image of the Top 3 or Top 10 vs SOL' : 'Share an image of the Top 10 since listing';
+    this.renderShare();
     this.renderBench();
   },
 
@@ -613,24 +606,52 @@ const homeBoard = {
   },
 
   // ── share ───────────────────────────────────────────────
-  // The two share images the Performance and vs SOL tabs had, now drawn from the board's current
-  // list (Tech only, say) instead of always from every token.
+  // One share image for every ranking (boardShot.js): the Top 10 of the board as the viewer sees
+  // it (list tab, ranking and direction, search, market cap filter), top three on big cards, and
+  // the ranking named in the title. Tokens with no figure for the ranking are left out, as the
+  // table leaves them unnumbered.
+
+  // How the image's title names the ranking: the lens label, or the column for 24h and MCap
+  rankLabel(key = this.sort) {
+    if (this.LENSES[key]) return this.LENSES[key].label;
+    return { change24h: '24h change', mcap: 'Market cap' }[key] || key;
+  },
+
+  renderShare() {
+    const share = this.root && this.root.querySelector('#board-share');
+    if (!share) return;
+    share.hidden = false;
+    share.title = `Share an image of the Top 10 by ${this.rankLabel()}`;
+  },
+
+  shareSpec() {
+    const list = this._rows.filter(t => this.value(t, this.sort) != null)
+      .map(t => ({ ...t, _v: this.value(t, this.sort) }));
+    const scope = [this.list === 'all' ? 'All tokens' : this.list === 'watchlist' ? 'My watchlist' : this.LISTS[this.list].label];
+    const { q, lo, hi } = this.filters();
+    const mcap = this.root.querySelector('#board-mcap');
+    if (lo != null || hi != null) scope.push(mcap.options[mcap.selectedIndex]?.text || 'MCap filter');
+    if (q) scope.push('Filtered');
+    let note = '';
+    const sol = this.benchmarks.sol?.priceChange24h;
+    if (this.sort === 'vssol' && sol != null && isFinite(sol)) {
+      note = `vs SOL = 24h change minus SOL's (SOL ${sol >= 0 ? '+' : ''}${Number(sol).toFixed(1)}%)`;
+    } else if (this.sort === 'ath' || this.sort === 'now') {
+      note = 'Market cap against its market cap when HolDEX listed it';
+    } else if (this.sort === 'held') {
+      note = 'Share of the top 250 holders who have held 3 months or more';
+    }
+    return { list, key: this.sort, rankLabel: this.rankLabel(), asc: this.dir === 'asc', scope: scope.join(' · '), note };
+  },
 
   share() {
-    const kind = this.SHARES[this.sort];
-    const rows = this._rows.length ? this._rows : this.listRows(this.list);
-    if (kind === 'perf' && typeof performancePage !== 'undefined') {
-      performancePage.tokens = rows.filter(t => t.mcapAtAdded > 0);
-      performancePage.sortField = this.sort === 'now' ? 'current' : 'ath';
-      const btn = this.root.querySelector('#board-share');
-      btn.disabled = true;
-      // share() catches its own failures and toasts them
-      void performancePage.share().finally(() => { btn.disabled = false; });
-    } else if (kind === 'versus' && typeof versusPage !== 'undefined') {
-      versusPage.tokens = rows.slice();
-      versusPage.benchmarks = this.benchmarks;
-      versusPage.share();
+    if (typeof boardShot === 'undefined' || typeof chartShot === 'undefined') return;
+    const spec = this.shareSpec();
+    if (!spec.list.length) {
+      if (typeof toast !== 'undefined') toast.error('Nothing to share yet: no token in this list has a figure for this ranking');
+      return;
     }
+    boardShot.open(spec, this.root.querySelector('#board-share'));
   },
 };
 
