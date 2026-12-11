@@ -1,7 +1,6 @@
 // ── King of the Pill widget ─────────────────────────────────
-// Same CSP bug as mainViewTabs.js: an inline <script> block, silently never
-// executed under this site's script-src 'self' policy. Moved out for the same
-// reason - this file loading is now what actually populates #kotp-wrap.
+// An external file, not an inline <script>: the site's CSP (script-src 'self') has no
+// 'unsafe-inline', so an inline block is silently dropped. This file populates #kotp-wrap.
 (function () {
   var wrap = document.getElementById('kotp-wrap');
   if (!wrap) return;
@@ -40,39 +39,68 @@
     return parts.join(' ');
   }
 
+  function proxied(raw) {
+    raw = raw || '';
+    return (typeof utils !== 'undefined' && utils.proxyImageUrl) ? utils.proxyImageUrl(raw) : raw;
+  }
+
+  // One retry through the image proxy, then hide the logo. Attached rather than written as an
+  // onerror="" attribute: the page's CSP has no 'unsafe-inline' in script-src, so an inline
+  // handler is refused outright.
+  function onLogoError() {
+    if (typeof utils !== 'undefined' && utils.retryProxiedImage &&
+        utils.retryProxiedImage(this, utils.getDefaultLogo())) return;
+    this.style.visibility = 'hidden';
+  }
+
+  // The home hero card (2026-12-11 Arcade board): a gold strip with the reign day, the King with
+  // its Diamond Hands score in big pixel type, and the next three in line along the bottom.
+  // Logos go through the image proxy like every other logo on the site: hotlinked straight from
+  // the source they 403 on ipfs.io and other hotlink-blocking gateways.
   function render(token) {
     if (!token) { wrap.innerHTML = ''; return; }
-    // Through the image proxy, like every other logo on the site. Hotlinked straight from the
-    // source this 403s on ipfs.io and other hotlink-blocking gateways, and cross-origin
-    // resource policies block what does come back - the proxy fetches and re-serves it from our
-    // own domain once, so only the first request after the cache expires touches the origin.
-    var raw = token.logoUri || '';
-    var logo = (typeof utils !== 'undefined' && utils.proxyImageUrl) ? utils.proxyImageUrl(raw) : raw;
+    var k = token.kotp || {};
+    var auto = k.mode === 'auto' && k.score != null;
+    var logo = proxied(token.logoUri);
     var chg  = fmtChange(token.priceChange24h);
     var mint = token.mintAddress || '';
     var name = esc(token.name || token.symbol || '');
     var sym  = esc(token.symbol || '');
-    var el   = document.createElement('a');
-    el.className  = 'kotp-widget';
-    el.href       = 'token.html?mint=' + encodeURIComponent(mint);
-    el.innerHTML  =
-      '<span class="kotp-badge">💊 King of the Pill</span>' +
-      '<span class="kotp-divider"></span>' +
-      (logo ? '<img class="kotp-logo" src="' + esc(logo) + '" alt="">' : '') +
-      '<span class="kotp-info">' +
-        '<span class="kotp-name">' + name + '</span>' +
-        (sym ? '<span class="kotp-symbol">$' + sym + '</span>' : '') +
-      '</span>' +
-      (chg.text ? '<span class="kotp-change ' + chg.cls + '">' + chg.text + '</span>' : '') +
-      '<span class="kotp-tooltip-wrap">' +
-        '<i class="kotp-tooltip-icon">?</i>' +
-      '</span>' +
-      '<span class="kotp-tooltip-box">' + tooltipText(token) + '</span>';
-    wrap.innerHTML = '';
-    var row = document.createElement('div');
-    row.className = 'kotp-row';
-    row.appendChild(el);
-    // Share image of the King (js/kotpShot.js), beside the banner rather than inside the link
+    var big  = auto ? Number(k.score).toFixed(1) : (chg.text ? chg.text.replace(' 24h', '') : '');
+    var bigCls = auto ? 'score' : chg.cls;
+    var sub  = name + (auto ? ' · Diamond Hands score' : (chg.text ? ' · 24h' : ''));
+    var contenders = (k.contenders || []).slice(0, 3);
+
+    var card = document.createElement('div');
+    card.className = 'kotp-card';
+    card.innerHTML =
+      '<div class="kotp-strip">' +
+        '<span class="kotp-strip-title">King of the Pill</span>' +
+        (k.reignDay ? '<span class="kotp-reign">Day ' + esc(k.reignDay) + ' of reign</span>' : '') +
+        '<button type="button" class="kotp-help" aria-expanded="false" aria-controls="kotp-help-box" aria-label="How the King is picked">?</button>' +
+      '</div>' +
+      '<div class="kotp-help-box" id="kotp-help-box" hidden>' + tooltipText(token) + '</div>' +
+      '<a class="kotp-main" href="token.html?mint=' + encodeURIComponent(mint) + '">' +
+        (logo ? '<img class="kotp-logo" src="' + esc(logo) + '" alt="" width="72" height="72">' : '') +
+        '<span class="kotp-info">' +
+          (big ? '<span class="kotp-big ' + bigCls + '">' + esc(big) + '</span>' : '') +
+          (sym ? '<span class="kotp-symbol">$' + sym + '</span>' : '') +
+          '<span class="kotp-name">' + sub + '</span>' +
+        '</span>' +
+      '</a>' +
+      '<div class="kotp-foot">' +
+        contenders.map(function (c, i) {
+          var cl = proxied(c.logoUri);
+          var label = esc(c.symbol || c.name || '?');
+          return '<a class="kotp-next" href="token.html?mint=' + encodeURIComponent(c.mintAddress || '') + '" title="' + esc((c.name || c.symbol || '') + (c.score != null ? ', score ' + Number(c.score).toFixed(1) : '')) + '">' +
+            '<span class="kotp-next-rank">#' + (i + 2) + '</span>' +
+            (cl ? '<img src="' + esc(cl) + '" alt="" width="20" height="20">' : '') +
+            '<span class="kotp-next-sym">' + label + '</span>' +
+          '</a>';
+        }).join('') +
+      '</div>';
+
+    // Share image of the King (js/kotpShot.js)
     if (typeof kotpShot !== 'undefined' && typeof chartShot !== 'undefined') {
       var shareBtn = document.createElement('button');
       shareBtn.type = 'button';
@@ -82,52 +110,29 @@
       shareBtn.setAttribute('aria-haspopup', 'dialog');
       shareBtn.innerHTML = SHARE_ICON + '<span>Share</span>';
       shareBtn.addEventListener('click', function () { openShare(token, shareBtn); });
-      row.appendChild(shareBtn);
-    }
-    wrap.appendChild(row);
-
-    // Attached rather than written as an onerror="" attribute. The page's CSP has no
-    // 'unsafe-inline' or 'unsafe-hashes' in script-src, so an inline event handler is refused
-    // outright - the widget logged a violation on every render and, when a logo really did fail,
-    // kept the browser's broken-image icon instead of hiding it.
-    var logoEl = el.querySelector('.kotp-logo');
-    if (logoEl) {
-      logoEl.addEventListener('error', function () {
-        // One retry first (see utils.handleImageError), with the default logo shown while it waits.
-        if (typeof utils !== 'undefined' && utils.retryProxiedImage &&
-            utils.retryProxiedImage(this, utils.getDefaultLogo())) return;
-        this.style.display = 'none';
-      });
+      card.querySelector('.kotp-foot').appendChild(shareBtn);
     }
 
-    var box  = el.querySelector('.kotp-tooltip-box');
-    var icon = el.querySelector('.kotp-tooltip-icon');
+    wrap.innerHTML = '';
+    wrap.appendChild(card);
+    card.querySelectorAll('img').forEach(function (img) { img.addEventListener('error', onLogoError); });
 
-    function positionTooltip() {
-      var r = el.getBoundingClientRect();
-      box.style.top  = (r.bottom + 8) + 'px';
-      var rightEdge = window.innerWidth - r.right;
-      if (rightEdge + 240 > window.innerWidth - 8) {
-        box.style.left  = '8px';
-        box.style.right = 'auto';
-      } else {
-        box.style.right = Math.max(8, rightEdge) + 'px';
-        box.style.left  = 'auto';
-      }
+    var help = card.querySelector('.kotp-help');
+    var box = card.querySelector('.kotp-help-box');
+    function setHelp(open) {
+      box.hidden = !open;
+      help.setAttribute('aria-expanded', open ? 'true' : 'false');
     }
-
-    el.addEventListener('mouseenter', positionTooltip);
-
-    icon.addEventListener('touchstart', function (e) {
-      e.preventDefault();
+    help.addEventListener('click', function (e) {
       e.stopPropagation();
-      var isOpen = el.classList.toggle('kotp-tt-open');
-      if (isOpen) positionTooltip();
-    }, { passive: false });
-
-    document.addEventListener('touchstart', function (e) {
-      if (!el.contains(e.target)) el.classList.remove('kotp-tt-open');
-    }, { passive: true });
+      setHelp(box.hidden);
+    });
+    document.addEventListener('click', function (e) {
+      if (!box.hidden && !card.contains(e.target)) setHelp(false);
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !box.hidden) { setHelp(false); help.focus(); }
+    });
   }
 
   var SHARE_ICON = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>';

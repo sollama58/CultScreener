@@ -15,7 +15,7 @@ const performancePage = {
   sortField: 'ath',
 
   _loading: false,
-  /** Set when the last load failed; mainViewTabs retries on the next tab click. */
+  /** Set when the last load failed. */
   _loadFailed: false,
 
   /** The #perf-empty copy for a real empty result (index.html carries the same text). */

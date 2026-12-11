@@ -6815,3 +6815,191 @@ strong {
   .dh-table .cell-mcap { min-width: 0; }
   .dh-table thead th.cell-dist { white-space: normal; }
 }
+
+
+/* =============================================
+   Arcade skin (2026-12-11): TrenchScanner's look, the "Arcade board" the owner picked of four
+   home page mockups. A near-black page on a square grid, gold for what is active, pixel type
+   (Silkscreen) for the brand, tabs, labels and big numbers only; body copy stays Inter. Pages
+   other than home keep their panels; they take the page, header and footer from here.
+   ============================================= */
+
+:root {
+  --arc-bg: #0c0b0e;
+  --arc-ink: #f1ede4;
+  --arc-ink-2: #c9c3b7;
+  --arc-dim: #9a9488;
+  --arc-grid: #17161b;
+  --arc-card: #141318;
+  --arc-card-2: #1b1a20;
+  --arc-edge: #2c2b32;
+  --arc-edge-2: #3b3a42;
+  --arc-gold: #f2b233;
+  --arc-gold-deep: #6b4a05;
+  --arc-gold-ink: #120d02;
+  --arc-gold-wash: rgba(242, 178, 51, 0.07);
+  --px: 'Silkscreen', var(--mono);
+  --page: var(--arc-bg);
+}
+
+body {
+  background: var(--arc-bg);
+}
+
+body::before {
+  background:
+    linear-gradient(var(--arc-grid) 1px, transparent 1px) -1px -1px / 32px 32px,
+    linear-gradient(90deg, var(--arc-grid) 1px, transparent 1px) -1px -1px / 32px 32px;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+::selection {
+  background: rgba(242, 178, 51, 0.35);
+}
+
+/* Header: pixel brand, plain links with the active one in gold, a square gold Connect button. */
+.header {
+  background: color-mix(in srgb, var(--arc-bg) 88%, transparent);
+  border-bottom: 2px solid var(--arc-edge);
+}
+
+.header-content {
+  max-width: 1280px;
+  height: 64px;
+}
+
+.logo::before {
+  width: 24px;
+  height: 24px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%23f2b233' d='M4 2h8v2h2v2h2v2h-2v2h-2v2h-2v2H6v-2H4v-2H2V8H0V6h2V4h2z'/%3E%3Cpath fill='%23ffe08a' d='M6 4h2v2H6zM4 6h2v2H4z'/%3E%3Cpath fill='%236b4a05' d='M10 8h2v2h-2zM8 10h2v2H8z'/%3E%3C/svg%3E") center / contain no-repeat;
+  image-rendering: pixelated;
+}
+
+.logo-text {
+  font-family: var(--px);
+  font-weight: 700;
+  font-size: 18px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--arc-ink);
+}
+
+.powered-badge {
+  border-radius: 0;
+  border: 1px solid var(--arc-edge-2);
+  background: var(--arc-card);
+  color: var(--arc-ink-2);
+}
+
+.nav {
+  background: none;
+  border: 0;
+  padding: 0;
+  gap: 4px;
+}
+
+.nav-link {
+  border-radius: 0;
+  font-weight: 600;
+  font-size: 0.875rem;
+  color: var(--arc-ink-2);
+  padding: 8px 12px;
+}
+
+.nav-link:hover {
+  color: var(--arc-gold);
+}
+
+.nav-link.active {
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--arc-gold);
+}
+
+.btn-wallet,
+#connect-wallet {
+  font-family: var(--px);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border-radius: 0;
+  padding: 10px 14px;
+  border: 2px solid var(--arc-gold);
+  background: var(--arc-gold);
+  color: var(--arc-gold-ink);
+  box-shadow: 3px 3px 0 var(--arc-gold-deep);
+}
+
+.btn-wallet:hover,
+#connect-wallet:hover {
+  background: #ffc54d;
+  border-color: #ffc54d;
+  color: var(--arc-gold-ink);
+}
+
+#connect-wallet.connected,
+.btn-wallet.connected {
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  text-transform: none;
+  letter-spacing: -0.02em;
+  border: 2px solid var(--arc-edge-2);
+  background: var(--arc-card);
+  color: var(--arc-ink);
+  box-shadow: 3px 3px 0 #000;
+}
+
+#connect-wallet.connected:hover,
+.btn-wallet.connected:hover {
+  background: var(--arc-card-2);
+  border-color: var(--arc-gold);
+}
+
+.nav-hamburger {
+  border: 2px solid var(--arc-edge-2);
+  border-radius: 0;
+  background: var(--arc-card);
+}
+
+.mobile-nav-menu {
+  border-radius: 0;
+  border: 2px solid var(--arc-edge-2);
+  background: var(--arc-card);
+  box-shadow: 4px 4px 0 #000;
+}
+
+.mobile-nav-link {
+  border-radius: 0;
+}
+
+.mobile-nav-link.active {
+  background: var(--arc-gold);
+  color: var(--arc-gold-ink);
+}
+
+.mobile-nav-wallet .btn-wallet,
+.mobile-nav-wallet #connect-wallet {
+  border-radius: 0;
+}
+
+.footer {
+  border-top: 2px solid var(--arc-edge);
+  background: var(--arc-bg);
+}
+
+/* Page titles on the inner pages (About, Watchlist, Analyze...) in pixel type like the home page. */
+.page-title {
+  font-family: var(--px);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.eyebrow {
+  font-family: var(--px);
+  font-weight: 400;
+  letter-spacing: 0.12em;
+}

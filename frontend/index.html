@@ -33,16 +33,16 @@
   <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="css/styles.css?v=29">
-  <link rel="stylesheet" href="css/home.css?v=8">
+  <link rel="stylesheet" href="css/styles.css?v=30">
+  <link rel="stylesheet" href="css/home.css?v=9">
 
   <!-- Preload critical scripts so the browser fetches them during HTML parsing -->
   <link rel="preload" href="js/config.js?v=5" as="script">
   <link rel="preload" href="js/api.js?v=23" as="script">
   <link rel="preload" href="js/wallet.js?v=7" as="script">
-  <link rel="preload" href="js/conviction.js?v=23" as="script">
+  <link rel="preload" href="js/homeBoard.js?v=1" as="script">
 </head>
 <body>
   <header class="header">
@@ -65,7 +65,7 @@
       </button>
 
       <nav class="nav" id="main-nav">
-        <a href="/" class="nav-link active">Diamond Hands</a>
+        <a href="/" class="nav-link active">Screener</a>
         <a href="community.html" class="nav-link">Watchlist</a>
         <!-- API tab hidden for now; uncomment to restore. Page still works at /api-keys.html -->
         <!-- <a href="api-keys.html" class="nav-link">API</a> -->
@@ -82,329 +82,71 @@
 
   <div id="announcement-banner"></div>
 
-  <main class="main conviction-page terminal-page">
-    <div class="home-hero">
-      <span class="eyebrow brand">Solana holder conviction</span>
-      <h1 class="page-title">Find the <span class="grad-text">diamond hands</span></h1>
-      <p class="page-lede">Curated Solana tokens ranked by how firmly their holders hold, with performance since listing and against SOL.</p>
-    </div>
-
-    <!-- King of the Pill -->
-    <div id="kotp-wrap"></div>
-
-    <!-- View Tab Switcher -->
-    <div class="main-view-tabs" role="tablist" aria-label="Main view">
-      <button class="main-view-tab active" id="tab-diamond" role="tab" aria-selected="true" aria-controls="view-diamond" data-view="diamond">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20M12 21 8 9l4-6 4 6-4 12"/></svg>
-        <span>Diamond Hands</span>
-      </button>
-      <button class="main-view-tab" id="tab-performance" role="tab" aria-selected="false" aria-controls="view-performance" data-view="performance" tabindex="-1">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
-        <span>Performance</span>
-      </button>
-      <button class="main-view-tab" id="tab-tech" role="tab" aria-selected="false" aria-controls="view-tech" data-view="tech" tabindex="-1">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>
-        <span>Tech</span>
-      </button>
-      <button class="main-view-tab" id="tab-emerging" role="tab" aria-selected="false" aria-controls="view-emerging" data-view="emerging" tabindex="-1">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22V12"/><path d="M12 12C12 8 9 5 4 5c0 4 3 7 8 7z"/><path d="M12 14c0-4 3-7 8-7 0 4-3 7-8 7z"/></svg>
-        <span>Emerging</span>
-      </button>
-      <button class="main-view-tab" id="tab-versus" role="tab" aria-selected="false" aria-controls="view-versus" data-view="versus" tabindex="-1">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>
-        <span>vs SOL</span>
-      </button>
-    </div>
-
-    <section id="view-diamond" class="community-section conviction-section terminal-section" role="tabpanel" aria-labelledby="tab-diamond">
-      <h2 class="sr-only">Diamond Hands leaderboard</h2>
-      <!-- Toolbar: Search + Filters toggle + Status -->
-      <div class="terminal-toolbar">
-        <div class="terminal-search-wrap">
-          <svg class="terminal-search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="11" cy="11" r="8"/>
-            <path d="m21 21-4.35-4.35"/>
-          </svg>
-          <input type="text" id="conviction-search" placeholder="" maxlength="100" autocomplete="off" class="terminal-search" aria-label="Search tokens">
-        </div>
-        <button class="terminal-filters-toggle" id="filters-toggle">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="11" y1="18" x2="13" y2="18"/></svg>
-          Filters
-        </button>
-        <button class="terminal-clear-btn" id="conviction-filter-reset" style="display:none;">
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
-          CLEAR
-        </button>
-        <div class="terminal-status-inline">
-          <span class="terminal-dot"></span>
-          <span id="terminal-status-text">CONNECTING...</span>
-        </div>
+  <main class="main home-page">
+    <section class="home-hero">
+      <div class="home-hero-text">
+        <h1 class="home-title">Find the<br>diamond hands.</h1>
+        <p class="page-lede">Curated Solana tokens ranked by how firmly their holders hold. Pick a list, then pick what to rank it by.</p>
+        <dl class="home-facts">
+          <div><dt>Tokens tracked</dt><dd id="home-fact-count">--</dd></div>
+          <div><dt>Holders read per token</dt><dd>Top 250</dd></div>
+          <div><dt>Score refresh</dt><dd>Daily</dd></div>
+        </dl>
       </div>
+      <!-- King of the Pill (js/kotp.js) -->
+      <div id="kotp-wrap" class="home-king"></div>
+    </section>
 
-      <!-- Collapsible Filters Panel -->
-      <div class="terminal-filters-panel" id="filters-panel" style="display:none;">
-        <div class="terminal-quick-filters" id="terminal-quick-filters">
-          <button class="terminal-pill active" data-tier="all">ALL</button>
-          <button class="terminal-pill pill-watchlist" data-tier="watchlist" title="Connect wallet to view">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-            WATCHLIST
+    <!-- The board (js/homeBoard.js): list tabs pick which tokens, Rank by picks the order -->
+    <section class="board" id="board" aria-label="Token leaderboard">
+      <div class="board-tabs-row">
+        <div class="board-tabs" id="board-tabs" role="tablist" aria-label="Token list"></div>
+        <div class="board-status"><span class="board-dot" aria-hidden="true"></span><span id="board-status">LOADING</span></div>
+      </div>
+      <div class="board-bar">
+        <span class="board-bar-label" id="board-rank-label">Rank by</span>
+        <div class="board-lenses" id="board-lenses" role="group" aria-labelledby="board-rank-label"></div>
+        <div class="board-bench" id="board-bench" hidden></div>
+        <div class="board-tools">
+          <label class="board-search">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <span class="sr-only">Search tokens</span>
+            <input type="search" id="board-search" placeholder="Search" maxlength="100" autocomplete="off" spellcheck="false">
+          </label>
+          <label class="board-mcap">
+            <span class="sr-only">Market cap</span>
+            <select id="board-mcap">
+              <option value="">Any MCap</option>
+              <option value="0-100000">Under $100K</option>
+              <option value="100000-1000000">$100K - $1M</option>
+              <option value="1000000-10000000">$1M - $10M</option>
+              <option value="10000000-">$10M+</option>
+            </select>
+          </label>
+          <button type="button" class="board-share" id="board-share" aria-haspopup="dialog" hidden>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+            <span>Share</span>
           </button>
-          <div class="terminal-pill-separator"></div>
-          <button class="terminal-pill pill-mcap" data-mcap="micro">MICRO &lt;$100K</button>
-          <button class="terminal-pill pill-mcap" data-mcap="small">SMALL $100K-$1M</button>
-          <button class="terminal-pill pill-mcap" data-mcap="mid">MID $1M-$10M</button>
-          <button class="terminal-pill pill-mcap" data-mcap="large">LARGE $10M+</button>
         </div>
       </div>
-
-      <!-- Hidden elements used by JS -->
-      <select id="conviction-min-sample" style="display:none;"><option value="">Any</option></select>
-      <select id="conviction-mcap" style="display:none;">
-        <option value="">Any</option>
-        <option value="0-100000">Under $100K</option>
-        <option value="100000-1000000">$100K - $1M</option>
-        <option value="1000000-10000000">$1M - $10M</option>
-        <option value="10000000-">$10M+</option>
-        <option value="10000000-100000000">$10M - $100M</option>
-        <option value="100000000-">$100M+</option>
-      </select>
-
-      <!-- Data Table -->
-      <div class="community-table-container terminal-table-container">
-        <table class="token-table community-table conviction-table terminal-table dh-table">
-          <thead>
-            <tr>
-              <th scope="col" class="cell-rank" title="Ranked by the daily Diamond Hands score (how long holders hold for the token's age, with holder retention and trading activity); tokens not yet scored follow in random order.">#</th>
-              <th scope="col" class="cell-token">Token</th>
-              <th scope="col" class="cell-mcap sortable" data-sort="mcap">MCap <span class="sort-arrow"></span></th>
-              <th scope="col" class="cell-chg sortable" data-sort="change24h" title="Price change over the last 24 hours">24h <span class="sort-arrow"></span></th>
-              <th scope="col" class="cell-chg cell-chg-long sortable" data-sort="change7d" title="Price change over the last 7 days">7d <span class="sort-arrow"></span></th>
-              <th scope="col" class="cell-chg cell-chg-long sortable" data-sort="change30d" title="Price change over the last 30 days">30d <span class="sort-arrow"></span></th>
-              <th scope="col" class="cell-updated sortable" data-sort="holders" title="Holder count. Arrows show the change over the last 24h: two arrows for 2% or more, one for 0.25% or more, a dash for flat or not enough history yet.">Holders <span class="sort-arrow"></span></th>
-              <th scope="col" class="cell-dist" title="Share of the top 250 holders (&gt;0.01% Supply) who have held for 3 months or more. The bar splits them by how long they have held: 3mo+, 1-3mo, 1w-1mo, 1d-1w, under 1d.">Held 3mo+</th>
-            </tr>
-          </thead>
-          <tbody id="conviction-table-body">
-            <tr class="loading-row">
-              <td colspan="8">
-                <div class="loading-state">
-                  <div class="loading-spinner"></div>
-                  <span>Initializing terminal...</span>
-                </div>
-              </td>
-            </tr>
+      <div class="board-table-wrap" id="board-panel" role="tabpanel">
+        <table class="board-table">
+          <thead id="board-head"></thead>
+          <tbody id="board-body">
+            <tr class="loading-row"><td colspan="9"><div class="loading-state"><div class="loading-spinner"></div><span>Loading the board...</span></div></td></tr>
           </tbody>
         </table>
       </div>
-
-      <!-- Pagination -->
-      <div class="pagination terminal-pagination" id="conviction-pagination" style="display: none;">
-        <div class="pagination-left"></div>
-        <div class="pagination-center">
-          <button id="conviction-prev" class="pagination-arrow" disabled title="Previous page">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
-              <path d="M15 18l-6-6 6-6"/>
-            </svg>
-          </button>
-          <div id="conviction-page-tabs" class="page-tabs">
-            <button class="page-tab active" data-page="1">1</button>
-          </div>
-          <button id="conviction-next" class="pagination-arrow" title="Next page">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
-              <path d="M9 18l6-6-6-6"/>
-            </svg>
-          </button>
-        </div>
-        <div class="pagination-right">
-          <span id="conviction-page-info" class="page-info-text">Page 1</span>
-        </div>
-      </div>
+      <nav class="board-pagination" id="board-pagination" aria-label="Pages" hidden>
+        <button type="button" class="pagination-arrow" id="board-prev" aria-label="Previous page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <div class="page-tabs" id="board-pages"></div>
+        <button type="button" class="pagination-arrow" id="board-next" aria-label="Next page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
+        <span class="board-page-info" id="board-page-info"></span>
+      </nav>
     </section>
 
-    <!-- Tech Coins View -->
-    <section id="view-tech" class="community-section conviction-section terminal-section" style="display:none;" role="tabpanel" aria-labelledby="tab-tech">
-      <h2 class="sr-only">Tech coins</h2>
-      <div class="terminal-toolbar">
-        <div class="terminal-search-wrap">
-          <svg class="terminal-search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="11" cy="11" r="8"/>
-            <path d="m21 21-4.35-4.35"/>
-          </svg>
-          <input type="text" id="tech-search" placeholder="" maxlength="100" autocomplete="off" class="terminal-search" aria-label="Search tech tokens">
-        </div>
-        <div class="terminal-status-inline">
-          <span class="terminal-dot"></span>
-          <span id="tech-status-text">CONNECTING...</span>
-        </div>
-      </div>
-
-      <div class="community-table-container terminal-table-container">
-        <table class="token-table community-table conviction-table terminal-table">
-          <thead>
-            <tr>
-              <th scope="col" class="cell-rank">#</th>
-              <th scope="col" class="cell-token">Token</th>
-              <th scope="col" class="cell-price">Price</th>
-              <th scope="col" class="cell-mcap">MCap</th>
-              <th scope="col" class="cell-ath-pct" title="% change from MCap at listing to ATH MCap">ATH since listing</th>
-              <th scope="col" class="cell-updated">Holders</th>
-            </tr>
-          </thead>
-          <tbody id="tech-table-body"></tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- Emerging Cult View -->
-    <section id="view-emerging" class="community-section conviction-section terminal-section" style="display:none;" role="tabpanel" aria-labelledby="tab-emerging">
-      <h2 class="sr-only">Emerging cults</h2>
-      <div class="terminal-toolbar">
-        <div class="terminal-search-wrap">
-          <svg class="terminal-search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="11" cy="11" r="8"/>
-            <path d="m21 21-4.35-4.35"/>
-          </svg>
-          <input type="text" id="emerging-search" placeholder="" maxlength="100" autocomplete="off" class="terminal-search" aria-label="Search emerging cult tokens">
-        </div>
-        <div class="terminal-status-inline">
-          <span class="terminal-dot"></span>
-          <span id="emerging-status-text">CONNECTING...</span>
-        </div>
-      </div>
-
-      <div class="community-table-container terminal-table-container">
-        <table class="token-table community-table conviction-table terminal-table">
-          <thead>
-            <tr>
-              <th scope="col" class="cell-rank">#</th>
-              <th scope="col" class="cell-token">Token</th>
-              <th scope="col" class="cell-price">Price</th>
-              <th scope="col" class="cell-mcap">MCap</th>
-              <th scope="col" class="cell-ath-pct" title="% change from MCap at listing to ATH MCap">ATH since listing</th>
-              <th scope="col" class="cell-updated">Holders</th>
-            </tr>
-          </thead>
-          <tbody id="emerging-table-body"></tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- Performance Leaderboard View -->
-    <section id="view-performance" class="community-section conviction-section terminal-section" style="display:none;" role="tabpanel" aria-labelledby="tab-performance">
-      <h2 class="sr-only">Performance since listing</h2>
-      <!-- Toolbar -->
-      <div class="perf-toolbar">
-        <div class="perf-sort-group">
-          <span class="perf-sort-label">Sort by</span>
-          <button class="perf-sort-btn active" id="perf-sort-ath" data-sort="ath">ATH % since Listing</button>
-          <button class="perf-sort-btn" id="perf-sort-current" data-sort="current">Current % since Listing</button>
-        </div>
-        <button class="perf-share-btn" id="perf-share-btn">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/>
-            <polyline points="16 6 12 2 8 6"/>
-            <line x1="12" y1="2" x2="12" y2="15"/>
-          </svg>
-          Screenshot Top 10
-        </button>
-      </div>
-
-      <!-- Status line -->
-      <div id="perf-status" class="perf-status"></div>
-
-      <!-- Loading state -->
-      <div id="perf-loading" class="perf-loading-state" style="display:none;">
-        <div class="perf-loading-spinner"></div>
-        <span>Loading performance data…</span>
-      </div>
-
-      <!-- Empty state -->
-      <div id="perf-empty" class="perf-empty-state" style="display:none;">
-        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.4">
-          <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>
-        </svg>
-        <p>No performance data yet. Add tokens and run the ATH backfill.</p>
-      </div>
-
-      <!-- Table -->
-      <div class="terminal-table-wrap" id="perf-table-wrap" style="display:none;">
-        <table class="terminal-table perf-table" data-sort="ath">
-          <thead>
-            <tr>
-              <th scope="col" class="perf-th-rank">#</th>
-              <th scope="col" class="perf-th-token">Token</th>
-              <th scope="col" class="perf-th-ath">ATH since listing</th>
-              <th scope="col" class="perf-th-current">Now since listing</th>
-              <th scope="col" class="perf-th-mcap">MCap</th>
-            </tr>
-          </thead>
-          <tbody id="perf-table-body"></tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- Off-screen share card — populated by performancePage.share() before html2canvas capture -->
+    <!-- Off-screen share card, populated by performancePage.share() before html2canvas capture -->
     <div id="perf-share-graphic"></div>
-
-    <!-- vs SOL/BTC View -->
-    <section id="view-versus" class="community-section conviction-section terminal-section" style="display:none;" role="tabpanel" aria-labelledby="tab-versus">
-      <h2 class="sr-only">Performance versus SOL</h2>
-      <!-- Benchmark bar -->
-      <div id="versus-benchmark-bar" class="versus-benchmark-bar"></div>
-
-      <!-- Podium: top 3 vs SOL -->
-      <div id="versus-podium" class="versus-podium" style="display:none;"></div>
-
-      <!-- Toolbar -->
-      <div class="terminal-toolbar">
-        <div class="terminal-search-wrap">
-          <svg class="terminal-search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="11" cy="11" r="8"/>
-            <path d="m21 21-4.35-4.35"/>
-          </svg>
-          <input type="text" id="versus-search" placeholder="" maxlength="100" autocomplete="off" class="terminal-search" aria-label="Search tokens">
-        </div>
-        <div class="terminal-status-inline">
-          <span class="terminal-dot"></span>
-          <span id="versus-status-text">CONNECTING...</span>
-        </div>
-        <button type="button" class="perf-share-btn" id="versus-share-btn" aria-haspopup="dialog" title="Share an image of the Top 3 or Top 10 vs SOL">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/>
-            <polyline points="16 6 12 2 8 6"/>
-            <line x1="12" y1="2" x2="12" y2="15"/>
-          </svg>
-          Share
-        </button>
-      </div>
-
-      <div class="community-table-container terminal-table-container">
-        <table id="versus-table" class="token-table community-table conviction-table terminal-table">
-          <thead>
-            <tr>
-              <th scope="col" class="cell-rank">#</th>
-              <th scope="col" class="cell-token">Token</th>
-              <th scope="col" class="cell-change" data-sort="change24h">24h % <span class="sort-arrow"></span></th>
-              <th scope="col" class="cell-vs-sol" data-sort="vsSol">vs SOL <span class="sort-arrow desc"></span></th>
-              <th scope="col" class="cell-vs-btc" data-sort="vsBtc">vs BTC <span class="sort-arrow"></span></th>
-              <th scope="col" class="cell-mcap" data-sort="mcap">MCap <span class="sort-arrow"></span></th>
-              <th scope="col" class="cell-updated" data-sort="holders">Holders <span class="sort-arrow"></span></th>
-              <th scope="col" class="cell-dist" title="Share of the top 250 holders (&gt;0.01% Supply) who have held for 3 months or more. The bar splits them by how long they have held: 3mo+, 1-3mo, 1w-1mo, 1d-1w, under 1d.">Held 3mo+</th>
-            </tr>
-          </thead>
-          <tbody id="versus-table-body">
-            <tr class="loading-row">
-              <td colspan="8">
-                <div class="loading-state">
-                  <div class="loading-spinner"></div>
-                  <span>Loading...</span>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
   </main>
 
   <footer class="footer">
@@ -423,17 +165,14 @@
   <script src="js/wallet.js?v=7"></script>
   <script src="js/watchlist.js?v=5"></script>
   <script src="js/tokenTable.js?v=10"></script>
-  <script src="js/conviction.js?v=23"></script>
-  <script src="js/tech.js?v=7"></script>
-  <script src="js/emerging.js?v=7"></script>
   <script src="js/performance.js?v=31"></script>
-  <script src="js/versus.js?v=22"></script>
-  <script src="js/mainViewTabs.js?v=7"></script>
+  <script src="js/versus.js?v=23"></script>
+  <script src="js/homeBoard.js?v=1"></script>
   <script src="js/pwa.js?v=3"></script>
   <script src="js/chartShot.js?v=6"></script>
   <script src="js/versusShot.js?v=1"></script>
   <script src="js/kotpShot.js?v=3"></script>
-  <script src="js/kotp.js?v=8"></script>
+  <script src="js/kotp.js?v=9"></script>
 </body>
 </html>
 
