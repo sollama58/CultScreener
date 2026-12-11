@@ -1,143 +1,8 @@
-/* Home page (index.html) styles - King of the Pill widget, home tables and share graphics.
-   Loaded after styles.css, so rules here win on equal specificity. */
-/* ── King of the Pill widget ────────────────────────── */
-.kotp-widget {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.6rem 0.9rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-s);
-  box-shadow: var(--shadow);
-  margin-bottom: 1rem;
-  cursor: pointer;
-  text-decoration: none;
-  transition: background 0.15s, border-color 0.15s;
-  color: inherit;
-  position: relative;
-  overflow: visible;
-}
-.kotp-widget:hover {
-  background: var(--surface-2);
-  border-color: color-mix(in srgb, var(--brand-a) 45%, transparent);
-  text-decoration: none;
-}
-.kotp-badge {
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--brand-ink);
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-.kotp-divider {
-  width: 1px;
-  height: 1.1rem;
-  background: var(--border-color);
-  flex-shrink: 0;
-}
-.kotp-logo {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  object-fit: cover;
-  flex-shrink: 0;
-}
-.kotp-info {
-  display: flex;
-  align-items: baseline;
-  gap: 0.35rem;
-  min-width: 0;
-}
-.kotp-name {
-  font-size: 0.82rem;
-  font-weight: 700;
-  color: var(--text-primary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 160px;
-}
-.kotp-symbol {
-  font-size: 0.7rem;
-  color: var(--text-muted);
-  white-space: nowrap;
-}
-.kotp-change {
-  margin-left: auto;
-  font-family: var(--font-mono);
-  font-size: 0.76rem;
-  font-weight: 600;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-.kotp-change.pos { color: var(--good-ink); }
-.kotp-change.neg { color: var(--bad-ink); }
-.kotp-change.na  { color: var(--text-dim); }
-.kotp-tooltip-wrap {
-  position: relative;
-  display: flex;
-  align-items: center;
-  flex-shrink: 0;
-  margin-left: 0.35rem;
-}
-.kotp-tooltip-icon {
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  border: 1px solid var(--border-strong);
-  color: var(--ink-2);
-  font-size: 0.6rem;
-  font-weight: 700;
-  font-style: normal;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  line-height: 1;
-  user-select: none;
-}
-.kotp-tooltip-box {
-  display: none;
-  position: fixed;
-  width: 240px;
-  background: var(--surface-solid);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-s);
-  padding: 0.6rem 0.75rem;
-  font-size: 0.75rem;
-  font-weight: 400;
-  color: var(--ink-2);
-  line-height: 1.5;
-  text-transform: none;
-  letter-spacing: 0;
-  z-index: 9999;
-  pointer-events: none;
-  box-shadow: 0 4px 20px rgba(0,0,0,0.6);
-  white-space: normal;
-}
-.kotp-widget:hover .kotp-tooltip-box,
-.kotp-widget.kotp-tt-open .kotp-tooltip-box {
-  display: block;
-}
+/* Home page (index.html): the hero, the King of the Pill card, the board (js/homeBoard.js) and
+   the share dialogs and images. Loaded after styles.css, so rules here win on equal specificity.
+   The look is the Arcade skin at the end of styles.css (2026-12-11). */
 
-/* Share button beside the banner, and the share dialog (kotp.js, kotpShot.js) */
-.kotp-row {
-  display: flex;
-  align-items: stretch;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
-}
-.kotp-row .kotp-widget {
-  flex: 1;
-  min-width: 0;
-  margin-bottom: 0;
-}
+/* ── Share dialogs (kotp.js + kotpShot.js, versus.js + versusShot.js) ── */
 .kotp-share-btn {
   display: inline-flex;
   align-items: center;
@@ -282,351 +147,6 @@ body.kotp-share-open { overflow: hidden; }
   .kotp-share-action { flex: 1 1 calc(50% - 0.25rem); justify-content: center; }
 }
 
-/* ── View Tab Switcher ──────────────────────────────── */
-/* ── Page hero ─────────────────────────────────────── */
-.home-hero {
-  margin: 0.75rem 0 1.25rem;
-}
-.home-hero .page-title {
-  font-size: clamp(1.75rem, 3.6vw, 2.5rem);
-}
-
-/* ── View Tab Switcher: TrenchScanner's segmented tabs ── */
-.main-view-tabs {
-  display: inline-flex;
-  max-width: 100%;
-  gap: 2px;
-  padding: 4px;
-  margin-bottom: 1rem;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-}
-.main-view-tab {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 6px 14px;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 9px;
-  color: var(--ink-2);
-  font-family: var(--font);
-  font-size: 0.85rem;
-  font-weight: 500;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: color var(--transition-fast), background var(--transition-fast);
-}
-.main-view-tab:hover {
-  color: var(--ink);
-}
-.main-view-tab.active {
-  background: var(--surface-solid);
-  border-color: var(--border-strong);
-  color: var(--ink);
-  box-shadow: 0 2px 10px -4px rgba(0, 0, 0, 0.5);
-}
-.main-view-tab.active svg {
-  color: var(--brand-ink);
-}
-/* Sliding highlight (js/mainViewTabs.js); the active tab drops its own background then. */
-.main-view-tabs.has-indicator { position: relative; }
-.main-view-indicator {
-  position: absolute;
-  top: 4px;
-  bottom: 4px;
-  left: 0;
-  width: 0;
-  border-radius: 9px;
-  background: var(--surface-solid);
-  border: 1px solid var(--border-strong);
-  box-shadow: 0 2px 10px -4px rgba(0, 0, 0, 0.5);
-  transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), width 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
-  will-change: transform;
-  pointer-events: none;
-}
-.has-indicator .main-view-tab { position: relative; z-index: 1; }
-.has-indicator .main-view-tab.active {
-  background: transparent;
-  border-color: transparent;
-  box-shadow: none;
-}
-.main-view-tab:focus-visible { outline: 2px solid var(--brand-b); outline-offset: -2px; }
-@media (prefers-reduced-motion: reduce) {
-  .main-view-indicator { transition: none; }
-}
-
-/* ── vs SOL Section ─────────────────────────────────── */
-.versus-benchmark-bar {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.6rem 0.9rem;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-s);
-  margin-bottom: 1rem;
-  flex-wrap: wrap;
-}
-.benchmark-pill {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 0.82rem;
-}
-.benchmark-label {
-  font-weight: 700;
-  color: var(--text-muted);
-  letter-spacing: 0.04em;
-  font-size: 0.75rem;
-}
-.benchmark-price {
-  font-family: var(--font-mono);
-  color: var(--text-primary);
-}
-.benchmark-change { font-family: var(--font-mono); font-weight: 600; }
-.benchmark-age {
-  margin-left: auto;
-  font-size: 0.65rem;
-  color: var(--text-dim);
-  letter-spacing: 0.02em;
-}
-.benchmark-divider {
-  width: 1px;
-  height: 1.2rem;
-  background: var(--border-color);
-  margin: 0 0.25rem;
-}
-.vs-pos { color: var(--green, #10b981); }
-.vs-neg { color: var(--red, #ef4444); }
-.vs-na  { color: var(--text-dim); }
-.vs-badge {
-  display: inline-block;
-  padding: 0.1rem 0.4rem;
-  border-radius: var(--radius-sm);
-  font-size: 0.8rem;
-}
-.vs-pos.vs-badge { background: var(--good-wash); }
-.vs-neg.vs-badge { background: var(--bad-wash); }
-
-/* Podium */
-.versus-podium {
-  display: flex;
-  justify-content: center;
-  align-items: flex-end;
-  gap: 0.75rem;
-  margin-bottom: 1.25rem;
-}
-.podium-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 1rem 1.25rem 0.75rem;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  min-width: 130px;
-  transition: border-color var(--transition-fast), transform 0.15s ease;
-  text-align: center;
-}
-.podium-card:hover { border-color: var(--border-strong); transform: translateY(-2px); box-shadow: 0 16px 32px -20px rgba(0, 0, 0, 0.6); }
-.podium-gold   { border-color: rgba(255,215,0,0.35); padding-bottom: 1.25rem; }
-.podium-silver { border-color: rgba(192,192,192,0.25); }
-.podium-bronze { border-color: rgba(205,127,50,0.25); }
-.podium-medal  { font-size: 1.5rem; line-height: 1; }
-.podium-logo   { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: var(--bg-tertiary); }
-.podium-name   { font-size: 0.82rem; font-weight: 700; color: var(--text-primary); max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.podium-vs     { font-size: 0.85rem; font-weight: 700; font-family: var(--font-mono); }
-.podium-raw    { font-size: 0.72rem; font-family: var(--font-mono); color: var(--text-dim); }
-
-/* Table column widths */
-.cell-change  { width: 80px; text-align: right; white-space: nowrap; }
-.cell-vs-sol  { width: 90px; text-align: right; white-space: nowrap; }
-.cell-vs-btc  { width: 90px; text-align: right; white-space: nowrap; }
-
-@media (max-width: 640px) {
-  .versus-podium { flex-direction: column; align-items: center; }
-  .podium-card { min-width: 200px; width: 100%; max-width: 260px; }
-  .cell-vs-btc { display: none; }
-}
-
-/* ── Performance Section ────────────────────────────── */
-.perf-toolbar {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-bottom: 0.75rem;
-}
-.perf-sort-group {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-}
-.perf-sort-label {
-  font-size: 0.72rem;
-  color: var(--text-dim);
-  white-space: nowrap;
-}
-/* Outline, not filled. This was the only solid-accent button on the view, which made sharing
-   the loudest thing on a page whose primary action is reading the table. The filled accent is
-   reserved for Connect Wallet. */
-.perf-share-btn {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.45rem 1rem;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  color: var(--ink-2);
-  font-weight: 500;
-  font-size: 0.82rem;
-  border-radius: var(--radius-s);
-  cursor: pointer;
-  white-space: nowrap;
-  transition: border-color var(--transition-fast), color var(--transition-fast);
-  font-family: var(--font-sans);
-  margin-left: auto;
-}
-.perf-share-btn:hover { border-color: var(--border-strong); background: var(--surface-3); color: var(--ink); }
-.perf-share-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-
-/* Sort buttons */
-.perf-sort-btn {
-  padding: 0.3rem 0.75rem;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-full);
-  color: var(--ink-2);
-  font-family: var(--font);
-  font-size: 0.78rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: border-color var(--transition-fast), color var(--transition-fast), background var(--transition-fast);
-}
-.perf-sort-btn:hover { border-color: var(--border-strong); color: var(--ink); }
-.perf-sort-btn.active {
-  background: var(--brand-wash);
-  border-color: color-mix(in srgb, var(--brand-a) 45%, transparent);
-  color: var(--brand-ink);
-}
-
-/* Status, loading, empty */
-.perf-status {
-  font-size: 0.72rem;
-  color: var(--text-dim);
-  margin-bottom: 0.5rem;
-}
-.perf-loading-state {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 2rem;
-  color: var(--text-dim);
-  font-size: 0.82rem;
-}
-.perf-loading-spinner {
-  width: 16px;
-  height: 16px;
-  border: 2px solid var(--border-color);
-  border-top-color: var(--fire-primary);
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-  flex-shrink: 0;
-}
-.perf-empty-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 3rem;
-  color: var(--text-dim);
-  font-size: 0.82rem;
-}
-@keyframes spin { to { transform: rotate(360deg); } }
-
-/* Table — fixed layout so token column doesn't crowd out data columns */
-.perf-table {
-  table-layout: fixed;
-}
-.perf-table th { white-space: nowrap; }
-.perf-th-rank, td.perf-rank { width: 42px; text-align: center; }
-th.perf-th-token { width: 220px; }
-th.perf-th-ath, th.perf-th-current { width: auto; }
-th.perf-th-mcap { width: 130px; }
-.perf-rank {
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-  color: var(--text-dim);
-  text-align: center;
-}
-.perf-token-cell {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  overflow: hidden;
-}
-.perf-logo {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  object-fit: cover;
-  background: var(--bg-tertiary);
-  flex-shrink: 0;
-}
-.perf-token-info {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  overflow: hidden;
-}
-.perf-token-name {
-  font-size: 0.84rem;
-  font-weight: 600;
-  color: var(--text-primary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.perf-token-symbol {
-  font-size: 0.68rem;
-  color: var(--text-dim);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-td.perf-mcap {
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
-  color: var(--text-muted);
-  text-align: right;
-  white-space: nowrap;
-}
-td.perf-ath-pct {
-  font-family: var(--font-mono);
-  font-size: 0.92rem;
-  font-weight: 700;
-  text-align: right;
-  white-space: nowrap;
-}
-td.perf-current-pct {
-  font-family: var(--font-mono);
-  font-size: 0.82rem;
-  font-weight: 600;
-  text-align: right;
-  white-space: nowrap;
-}
-.pct-positive { color: var(--green); }
-.pct-negative { color: var(--red); }
-.pct-na { color: var(--text-dim); }
-.perf-row:hover { background: var(--highlight) !important; }
-
-/* ATH % cell gets a subtle highlight when it's the active sort */
-.perf-sort-ath-active td.perf-ath-pct,
-.perf-sort-current-active td.perf-current-pct {
-  background: color-mix(in srgb, var(--brand-a) 6%, transparent);
-}
 
 /* Share screenshot card — rendered off-screen then captured */
 #perf-share-graphic {
@@ -729,60 +249,452 @@ td.perf-current-pct {
 .psg-url { font-size: 0.68rem; color: #4b5563; letter-spacing: 0.04em; }
 .psg-ts { font-size: 0.65rem; color: #374151; }
 
-/* Tech and Emerging: the ATH pill under the price, only on phones where the ATH column is hidden */
-.tt-ath-stack { display: none; }
-@media (max-width: 768px) {
-  .tt-ath-stack { display: block; margin-top: 2px; font-size: 0.7rem; line-height: 1.2; }
-  .tt-ath-stack .tt-pct { font-weight: 500; }
+/* ── Hero ───────────────────────────────────────────── */
+.home-page {
+  max-width: 1280px;
+}
+.home-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 440px);
+  gap: 40px;
+  align-items: center;
+  padding: 20px 0 32px;
+}
+.home-title {
+  margin: 0 0 14px;
+  font: 700 clamp(1.9rem, 4vw, 2.9rem)/1.1 var(--px);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--arc-ink);
+}
+.home-hero .page-lede {
+  margin: 0;
+  max-width: 470px;
+  color: var(--arc-ink-2);
+  font-size: 1rem;
+}
+.home-facts {
+  display: flex;
+  width: max-content;
+  max-width: 100%;
+  margin: 22px 0 0;
+  border: 2px solid var(--arc-edge);
+  background: var(--arc-card);
+}
+.home-facts div {
+  display: flex;
+  flex-direction: column-reverse;
+  padding: 10px 18px;
+  border-right: 2px solid var(--arc-edge);
+}
+.home-facts div:last-child { border-right: 0; }
+.home-facts dd {
+  margin: 0;
+  font: 400 16px var(--px);
+  color: var(--arc-gold);
+}
+.home-facts dt {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--arc-dim);
 }
 
-@media (max-width: 640px) {
-  td.perf-mcap, th.perf-th-mcap { display: none; }
-  th.perf-th-token { width: 180px; }
+/* ── King of the Pill card (js/kotp.js) ──────────────── */
+.home-king:empty { min-height: 200px; border: 2px dashed var(--arc-edge); }
+.kotp-card {
+  position: relative;
+  border: 2px solid var(--arc-edge-2);
+  background: var(--arc-card);
+  box-shadow: 4px 4px 0 #000;
+}
+.kotp-strip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px 8px 16px;
+  background: var(--arc-gold);
+  color: var(--arc-gold-ink);
+  font: 400 11px var(--px);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.kotp-reign { margin-left: auto; }
+.kotp-help {
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--arc-gold-ink);
+  background: transparent;
+  color: var(--arc-gold-ink);
+  font: 700 12px var(--mono);
+  cursor: pointer;
+  flex: none;
+}
+.kotp-strip-title + .kotp-help { margin-left: auto; }
+.kotp-help:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.kotp-help-box {
+  position: absolute;
+  z-index: 20;
+  top: 40px;
+  left: 12px;
+  right: 12px;
+  padding: 12px 14px;
+  border: 2px solid var(--arc-edge-2);
+  background: var(--arc-card-2);
+  box-shadow: 4px 4px 0 #000;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--arc-ink-2);
+}
+.kotp-main {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 20px;
+  color: var(--arc-ink);
+  text-decoration: none;
+}
+.kotp-main:hover { color: var(--arc-ink); background: var(--arc-gold-wash); }
+.kotp-logo {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: none;
+  background: var(--arc-card-2);
+}
+.kotp-info { display: flex; flex-direction: column; min-width: 0; }
+.kotp-big {
+  font: 700 40px/1 var(--px);
+  color: var(--good-ink);
+}
+.kotp-big.neg { color: var(--bad-ink); }
+.kotp-symbol {
+  margin-top: 6px;
+  font: 600 19px var(--mono);
+}
+.kotp-name {
+  font-size: 14px;
+  color: var(--arc-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kotp-foot {
+  display: flex;
+  border-top: 2px solid var(--arc-edge);
+}
+.kotp-next {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 12px;
+  border-right: 2px solid var(--arc-edge);
+  color: var(--arc-ink);
+  font-size: 13px;
+  text-decoration: none;
+}
+.kotp-next:hover { color: var(--arc-gold); background: var(--arc-gold-wash); }
+.kotp-next img { width: 20px; height: 20px; border-radius: 50%; object-fit: cover; flex: none; }
+.kotp-next-rank { font: 400 10px var(--px); color: var(--arc-dim); }
+.kotp-next-sym { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kotp-card .kotp-share-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--arc-gold);
+  font: 400 11px var(--px);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.kotp-card .kotp-share-btn:hover,
+.kotp-card .kotp-share-btn:focus-visible { background: var(--arc-gold-wash); }
+
+/* ── The board ──────────────────────────────────────── */
+.board {
+  scroll-margin-top: 80px;
+  border: 2px solid var(--arc-edge-2);
+  background: var(--arc-card);
+  box-shadow: 4px 4px 0 #000;
+  margin-bottom: 40px;
+}
+.board-tabs-row {
+  display: flex;
+  align-items: stretch;
+  border-bottom: 2px solid var(--arc-edge-2);
+}
+.board-tabs {
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+  min-width: 0;
+}
+.board-tabs::-webkit-scrollbar { display: none; }
+.board-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 20px;
+  border: 0;
+  border-right: 2px solid var(--arc-edge);
+  background: none;
+  color: var(--arc-dim);
+  font: 400 12px var(--px);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.board-tab:hover { color: var(--arc-ink); }
+.board-tab.on { background: var(--arc-gold); color: var(--arc-gold-ink); }
+.board-tab:focus-visible { outline: 2px solid var(--arc-gold); outline-offset: -4px; }
+.board-tab.on:focus-visible { outline-color: var(--arc-gold-ink); }
+.board-tab-n { font: 500 11px var(--mono); letter-spacing: 0; opacity: 0.8; }
+.board-status {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 18px;
+  font: 400 10px var(--px);
+  letter-spacing: 0.1em;
+  color: var(--good-ink);
+  white-space: nowrap;
+}
+.board-dot { width: 8px; height: 8px; background: currentColor; }
+.board-status.loading { color: var(--arc-dim); }
+.board-status.error { color: var(--bad-ink); }
+
+.board-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 8px;
+  padding: 14px 18px;
+  border-bottom: 2px solid var(--arc-edge);
+}
+.board-bar-label {
+  margin-right: 6px;
+  font: 400 10px var(--px);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--arc-dim);
+  white-space: nowrap;
+}
+.board-lenses { display: flex; flex-wrap: wrap; gap: 8px; }
+.board-lens {
+  padding: 7px 12px;
+  border: 2px solid var(--arc-edge-2);
+  background: var(--arc-card-2);
+  color: var(--arc-ink-2);
+  font: 600 13px var(--font);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.board-lens:hover { color: var(--arc-ink); border-color: var(--arc-dim); }
+.board-lens.on {
+  border-color: var(--arc-gold);
+  color: var(--arc-gold);
+  box-shadow: 2px 2px 0 var(--arc-gold-deep);
+}
+.board-lens:focus-visible { outline: 2px solid var(--arc-gold); outline-offset: 2px; }
+.board-bench { display: flex; gap: 14px; font-size: 12px; color: var(--arc-dim); }
+.board-bench[hidden] { display: none; }
+.board-bench-item { display: inline-flex; gap: 6px; align-items: baseline; font-family: var(--mono); }
+.board-bench-item b { font: 400 10px var(--px); letter-spacing: 0.08em; color: var(--arc-ink-2); }
+.board-tools { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.board-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  height: 36px;
+  border: 2px solid var(--arc-edge-2);
+  background: var(--arc-bg);
+  color: var(--arc-dim);
+}
+.board-search:focus-within { border-color: var(--arc-gold); }
+.board-search input {
+  width: 110px;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--arc-ink);
+  font: 13px var(--font);
+}
+.board-search input::placeholder { color: var(--arc-dim); }
+.board-mcap select {
+  height: 36px;
+  padding: 0 28px 0 10px;
+  border: 2px solid var(--arc-edge-2);
+  border-radius: 0;
+  background: var(--arc-bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 4h8L6 9z' fill='%239a9488'/%3E%3C/svg%3E") right 8px center / 10px no-repeat;
+  color: var(--arc-ink-2);
+  font: 13px var(--font);
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+}
+.board-mcap select:focus-visible { outline: 0; border-color: var(--arc-gold); }
+.board-share {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border: 2px solid var(--arc-gold);
+  background: none;
+  color: var(--arc-gold);
+  font: 400 11px var(--px);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.board-share[hidden] { display: none; }
+.board-share:hover { background: var(--arc-gold-wash); }
+.board-share:disabled { opacity: 0.5; cursor: progress; }
+
+.board-table-wrap { overflow-x: auto; }
+.board-table { width: 100%; border-collapse: collapse; }
+.board-table th {
+  padding: 12px 14px;
+  border-bottom: 2px solid var(--arc-edge);
+  text-align: right;
+  font: 400 10px var(--px);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--arc-dim);
+  white-space: nowrap;
+  user-select: none;
+}
+.board-table th.cell-rank,
+.board-table th.cell-token { text-align: left; }
+.board-table th[data-sort] { cursor: pointer; }
+.board-table th[data-sort]:hover { color: var(--arc-ink); }
+.board-table th[data-sort]:focus-visible { outline: 2px solid var(--arc-gold); outline-offset: -2px; }
+.board-table th.on { color: var(--arc-gold); }
+.board-arrow { margin-left: 5px; font-size: 9px; }
+.board-table td {
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--arc-edge);
+  text-align: right;
+  font: 13px var(--mono);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.board-table td.cell-token { text-align: left; font-family: var(--font); }
+.board-table td.cell-rank { width: 44px; text-align: left; }
+.board-table td.on { background: var(--arc-gold-wash); }
+.board-table tbody tr:last-child td { border-bottom: 0; }
+.board-table .tt-row:hover td { background: var(--arc-card-2); }
+.board-table .tt-row:hover td.on { background: rgba(242, 178, 51, 0.1); }
+.board-table .tt-row:hover td:first-child,
+.board-table .tt-row:focus-visible td:first-child { box-shadow: inset 3px 0 0 var(--arc-gold); }
+.board-table .tt-row:focus-visible td { background: var(--arc-gold-wash); }
+.board .tt-rank {
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  font: 400 12px var(--px);
+  color: var(--arc-dim);
+}
+.board .tt-rank-top { color: var(--arc-gold); background: none; }
+.board .tt-rank-none { opacity: 0.5; }
+.board .tt-tag,
+.board .tt-age { border-radius: 0; }
+.board .tt-pct { font-weight: 500; }
+.board-score { font-weight: 600; color: var(--arc-ink); }
+.board .tt-dh { margin-left: auto; display: flex; }
+.board .tt-dh-top { overflow: hidden; }
+.board .tt-dh-bar { border-radius: 0; }
+.board .tt-dh-seg.s5 { background: var(--arc-gold); }
+.board .tt-dh-seg.s4 { background: #b07a1c; }
+.board .tt-dh-seg.s3 { background: #6e5424; }
+.board .tt-dh-seg.s2 { background: #463b28; }
+.board .loading-state,
+.board .tt-empty { padding: 48px 16px; }
+
+.board-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px;
+  border-top: 2px solid var(--arc-edge);
+}
+.board-pagination[hidden] { display: none; }
+.board-pagination .page-tab,
+.board-pagination .pagination-arrow { border-radius: 0; }
+.board-pagination .page-tab.active {
+  background: var(--arc-gold);
+  border-color: var(--arc-gold);
+  color: var(--arc-gold-ink);
+}
+.board-page-info { margin-left: 8px; font: 12px var(--mono); color: var(--arc-dim); }
+
+/* Share dialogs in the arcade look */
+.kotp-share-panel { border-radius: 0; border: 2px solid var(--arc-edge-2); box-shadow: 6px 6px 0 #000; }
+.kotp-share-action,
+.kotp-share-toggle button { border-radius: 0; }
+.kotp-share-action.primary { background: var(--arc-gold); color: var(--arc-gold-ink); }
+
+@media (max-width: 1100px) {
+  .board-tools { margin-left: 0; width: 100%; }
+  .board-search { flex: 1; }
+  .board-search input { width: 100%; }
+  .board-table th.col-change24h,
+  .board-table td.col-change24h.col-wide { display: none; }
 }
 
-@media (max-width: 480px) {
-  /* ── Tab switcher — horizontal scroll so all 5 tabs are reachable ── */
-  .main-view-tabs {
-    display: flex;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-    margin-bottom: 0.75rem;
-  }
-  .main-view-tabs::-webkit-scrollbar { display: none; }
-  .main-view-tab { flex-shrink: 0; padding: 6px 11px; font-size: 0.8rem; }
-  .home-hero { margin: 0.25rem 0 0.9rem; }
-  .home-hero .page-lede { font-size: 0.9rem; }
-
-  /* ── Benchmark bar — compact single row, drop the age label ── */
-  .versus-benchmark-bar { padding: 0.45rem 0.6rem; gap: 0.35rem; flex-wrap: nowrap; }
-  .benchmark-pill { font-size: 0.76rem; gap: 0.3rem; }
-  .benchmark-price { font-size: 0.76rem; }
-  .benchmark-age { display: none; }
-
-  /* ── vs SOL table — hide 24h % column (vs SOL already shows relative perf) ── */
-  .cell-change { display: none; }
-  /* Tighten rank on this table too */
-  .cell-rank { width: 26px; min-width: 26px; }
-
-  /* ── Podium — shrink cards a bit more ── */
-  .podium-card { padding: 0.65rem 0.85rem 0.65rem; }
-  .podium-logo { width: 32px; height: 32px; }
-  .podium-name { font-size: 0.75rem; max-width: 100px; }
-  .podium-medal { font-size: 1.2rem; }
-
-  /* ── Performance table — one % column: the one the table is sorted by (performance.js sets
-     data-sort on the table), so the row order always follows a value on screen ── */
-  .perf-table[data-sort="ath"] td.perf-current-pct, .perf-table[data-sort="ath"] th.perf-th-current,
-  .perf-table[data-sort="current"] td.perf-ath-pct, .perf-table[data-sort="current"] th.perf-th-ath { display: none; }
-  th.perf-th-token { width: 150px; }
-  td.perf-ath-pct, td.perf-current-pct { font-size: 0.82rem; }
-
-  /* ── Performance share button — keep accessible but compact ── */
-  .perf-share-btn { padding: 0.4rem 0.7rem; font-size: 0.72rem; }
+@media (max-width: 860px) {
+  .home-hero { grid-template-columns: 1fr; gap: 22px; padding: 8px 0 22px; }
 }
 
-/* A tab hidden with the hidden attribute: .main-view-tab sets display, which would beat it. */
-.main-view-tab[hidden] { display: none; }
+@media (max-width: 760px) {
+  .home-hero .page-lede,
+  .home-facts { display: none; }
+  .home-title { font-size: 1.6rem; margin-bottom: 0; }
+  .kotp-main { padding: 14px; gap: 14px; }
+  .kotp-logo { width: 60px; height: 60px; }
+  .kotp-big { font-size: 30px; }
+  .kotp-next:nth-child(3) { display: none; }
+    .board-tab { padding: 12px 14px; font-size: 11px; }
+  .board-status { display: none; }
+  .board-bar { padding: 12px; }
+  .board-lenses { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -12px; padding: 0 12px 2px; width: calc(100% + 24px); }
+  .board-lenses::-webkit-scrollbar { display: none; }
+  .board-bar-label { display: none; }
+  .board-mcap select { max-width: 120px; }
+  .board-share span { display: none; }
+  .board-table .col-wide { display: none; }
+  .board-table th,
+  .board-table td { padding: 10px 6px; }
+  .board-table th:first-child,
+  .board-table td:first-child { padding-left: 10px; }
+  .board-table th:last-child,
+  .board-table td:last-child { padding-right: 10px; }
+  .board-table td.cell-rank { width: 28px; }
+  .board-table th { white-space: normal; font-size: 9px; line-height: 1.4; }
+  .board .tt-logo { width: 26px; height: 26px; }
+  .board .tt-token { gap: 8px; }
+  .board .tt-name-line .tt-tag,
+  .board .tt-name-line .tt-age { display: none; }
+  .board .tt-name-line .tt-king { display: inline-block; }
+  .board .tt-name { max-width: 100px; }
+  .board .tt-dh-new { font-size: 11px; }
+  .board-table td.cell-token { max-width: 150px; overflow: hidden; }
+  .board .tt-symbol { display: block; overflow: hidden; text-overflow: ellipsis; }
+  .board .tt-dh { width: 60px; }
+  .board .tt-dh-sub { display: none; }
+  .board-page-info { display: none; }
+}

@@ -395,7 +395,7 @@ const versusPage = {
       if (typeof toast !== 'undefined') toast.error('No data to share yet');
       return;
     }
-    const opener = document.getElementById('versus-share-btn');
+    const opener = document.getElementById('versus-share-btn') || document.getElementById('board-share');
     const MODE_KEY = 'holdex.versusShareMode';
     // Top 10 only once there are more than three to show
     const canTen = ranked.length > 3;
