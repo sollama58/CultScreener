@@ -36,19 +36,19 @@
   <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400..700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="css/styles.css?v=30">
+  <link rel="stylesheet" href="css/styles.css?v=31">
   <link rel="dns-prefetch" href="https://api.jup.ag">
   <link rel="dns-prefetch" href="https://api.dexscreener.com">
 
-  <link rel="stylesheet" href="css/token.css?v=11">
+  <link rel="stylesheet" href="css/token.css?v=12">
 
   <!-- Preload critical scripts so the browser fetches them during HTML parsing -->
-  <link rel="preload" href="js/config.js?v=5" as="script">
-  <link rel="preload" href="js/api.js?v=23" as="script">
-  <link rel="preload" href="js/wallet.js?v=7" as="script">
-  <link rel="preload" href="js/tokenDetail.js?v=43" as="script">
+  <link rel="preload" href="js/config.js?v=6" as="script">
+  <link rel="preload" href="js/api.js?v=24" as="script">
+  <link rel="preload" href="js/wallet.js?v=8" as="script">
+  <link rel="preload" href="js/tokenDetail.js?v=44" as="script">
 </head>
 <body>
   <header class="header">
@@ -72,7 +72,6 @@
 
       <nav class="nav" id="main-nav">
         <a href="/" class="nav-link">Screener</a>
-        <a href="community.html" class="nav-link">Watchlist</a>
         <!-- API tab hidden for now; uncomment to restore. Page still works at /api-keys.html -->
         <!-- <a href="api-keys.html" class="nav-link">API</a> -->
         <a href="about.html" class="nav-link">About</a>
@@ -80,9 +79,6 @@
         <a href="https://trenchscanner.app" class="nav-link" target="_blank" rel="noopener">TrenchScanner</a>
       </nav>
 
-      <div class="header-actions">
-        <button class="btn btn-wallet" id="connect-wallet">Connect Wallet</button>
-      </div>
     </div>
   </header>
 
@@ -180,10 +176,6 @@
           <button id="chart-btn" class="tp-btn tp-btn-chart" type="button" title="Open the advanced price chart" aria-haspopup="dialog">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="3" x2="6" y2="21"/><rect x="4" y="7" width="4" height="8" rx="1"/><line x1="12" y1="3" x2="12" y2="21"/><rect x="10" y="5" width="4" height="10" rx="1"/><line x1="18" y1="5" x2="18" y2="21"/><rect x="16" y="9" width="4" height="7" rx="1"/></svg>
             Chart
-          </button>
-          <button id="watchlist-btn" class="tp-btn watchlist-btn-header" title="Add to watchlist">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-            Watchlist
           </button>
           <a id="explorer-link" href="#" target="_blank" rel="noopener" class="tp-btn" title="View on Solscan">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
@@ -534,15 +526,14 @@
     <span class="footer-donation">Like our work? Help us run the servers: 2wWTXhva24dQHoKRJzXAV98q8KeWL9oTRc3M7aLpvhaA</span>
   </footer>
 
-  <script src="js/config.js?v=5"></script>
-  <script src="js/api.js?v=23"></script>
+  <script src="js/config.js?v=6"></script>
+  <script src="js/api.js?v=24"></script>
   <script src="js/announcements.js?v=2"></script>
   <script src="js/deviceLink.js?v=4"></script>
-  <script src="js/wallet.js?v=7"></script>
-  <script src="js/watchlist.js?v=5"></script>
-  <script src="js/tokenDetail.js?v=43"></script>
+  <script src="js/wallet.js?v=8"></script>
+  <script src="js/tokenDetail.js?v=44"></script>
   <!-- holderBehavior.js loads Solana web3 from unpkg on the first burn -->
-  <script src="js/holderBehavior.js?v=15"></script>
+  <script src="js/holderBehavior.js?v=16"></script>
   <!-- Chart modal; loads js/vendor/lightweight-charts on first open -->
   <script src="js/chartDrawings.js?v=1"></script>
   <script src="js/chartShot.js?v=6"></script>

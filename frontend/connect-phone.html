@@ -17,8 +17,8 @@
   <meta name="apple-mobile-web-app-title" content="HolDEX">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=30">
+  <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400..700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css?v=31">
   <link rel="stylesheet" href="css/device-link.css?v=1">
 </head>
 <body>
@@ -35,7 +35,6 @@
 
       <nav class="nav" id="main-nav">
         <a href="/" class="nav-link">Screener</a>
-        <a href="community.html" class="nav-link">Watchlist</a>
         <!-- API tab hidden for now; uncomment to restore. Page still works at /api-keys.html -->
         <!-- <a href="api-keys.html" class="nav-link">API</a> -->
         <a href="about.html" class="nav-link">About</a>
@@ -43,9 +42,6 @@
         <a href="https://trenchscanner.app" class="nav-link" target="_blank" rel="noopener">TrenchScanner</a>
       </nav>
 
-      <div class="header-actions">
-        <button class="btn btn-wallet" id="connect-wallet">Connect Wallet</button>
-      </div>
     </div>
   </header>
 
@@ -53,6 +49,8 @@
     <div class="dl-page">
       <div class="dl-head">
         <h1 class="dl-title">Connect your phone</h1>
+        <!-- The wallet this pairs (wallet.renderChip); hidden until one is connected -->
+        <button data-wallet-chip="connected" hidden></button>
         <p class="dl-sub">
           Scan the code with your phone's camera to open HolDEX there, already
           recognised as you. The code works once and expires after two minutes.
@@ -146,11 +144,11 @@
     </div>
   </footer>
 
-  <script src="js/config.js?v=5"></script>
-  <script src="js/api.js?v=23"></script>
-  <script src="js/wallet.js?v=7"></script>
+  <script src="js/config.js?v=6"></script>
+  <script src="js/api.js?v=24"></script>
+  <script src="js/wallet.js?v=8"></script>
   <script src="js/vendor/qrcode.min.js?v=1"></script>
   <script src="js/deviceLink.js?v=4"></script>
-  <script src="js/connectPhone.js?v=4"></script>
+  <script src="js/connectPhone.js?v=5"></script>
 </body>
 </html>

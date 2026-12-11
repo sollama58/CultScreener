@@ -692,7 +692,7 @@ router.get('/', validatePagination, asyncHandler(async (req, res) => {
 const MIN_SEARCH_RESULTS = 15;
 const MAX_BATCH_SIZE = 50; // Limit batch requests to prevent abuse
 
-// POST /api/tokens/batch - Get multiple tokens in one request (optimized for watchlist)
+// POST /api/tokens/batch - Get multiple tokens in one request
 // This endpoint reduces N individual requests to 1 batch request
 router.post('/batch', searchLimiter, asyncHandler(async (req, res) => {
   const { mints } = req.body;
@@ -1103,70 +1103,6 @@ router.get('/search', searchLimiter, validateSearch, asyncHandler(async (req, re
 // Every (limit, offset) pair is its own cache key and a miss can cost a Helius call, so the
 // offset is bounded: no leaderboard holds anywhere near this many tokens
 const MAX_LEADERBOARD_OFFSET = 1000;
-
-// GET /api/tokens/leaderboard/watchlist - Most watchlisted tokens
-router.get('/leaderboard/watchlist', asyncHandler(async (req, res) => {
-  const limit = Math.min(Math.max(1, parseInt(req.query.limit) || 25), 100);
-  const offset = Math.min(MAX_LEADERBOARD_OFFSET, Math.max(0, parseInt(req.query.offset) || 0));
-
-  const cacheKey = `leaderboard:watchlist:${limit}:${offset}`;
-  const cached = await cache.get(cacheKey);
-  if (cached) return res.json(cached);
-
-  const { tokens: rows, total } = await db.getMostWatchlistedTokens(limit, offset);
-
-  if (!rows || rows.length === 0) {
-    const empty = { tokens: [], total: 0 };
-    await cache.set(cacheKey, empty, TTL.MEDIUM);
-    return res.json(empty);
-  }
-
-  // Build token list from DB data, enriching missing metadata
-  const mints = rows.map(r => r.token_mint);
-  const watchCountMap = {};
-  rows.forEach(r => { watchCountMap[r.token_mint] = parseInt(r.watchlist_count); });
-
-  // Batch fetch from local DB for any tokens missing metadata
-  const missingMints = rows.filter(r => !r.name).map(r => r.token_mint);
-  let heliusMetadata = {};
-  if (missingMints.length > 0 && solanaService.isHeliusConfigured()) {
-    try {
-      heliusMetadata = await getTokenMetadataBatchCached(missingMints);
-    } catch (err) { /* continue without */ }
-  }
-
-  const tokens = rows.map(r => {
-    const helius = heliusMetadata[r.token_mint];
-    return {
-      mintAddress: r.token_mint,
-      address: r.token_mint,
-      name: r.name || helius?.name || `${r.token_mint.slice(0, 4)}...${r.token_mint.slice(-4)}`,
-      symbol: r.symbol || helius?.symbol || r.token_mint.slice(0, 5).toUpperCase(),
-      price: parseFloat(r.price) || 0,
-      priceChange24h: r.price_change_24h != null ? parseFloat(r.price_change_24h) : null,
-      volume24h: parseFloat(r.volume_24h) || 0,
-      marketCap: parseFloat(r.market_cap) || null,
-      logoUri: r.logo_uri || helius?.logoUri || null,
-      logoURI: r.logo_uri || helius?.logoUri || null,
-      watchlistCount: watchCountMap[r.token_mint] || 0
-    };
-  });
-
-  // Enrich with sentiment scores
-  try {
-    const sentimentScores = await db.getSentimentBatch(mints);
-    for (const token of tokens) {
-      const s = sentimentScores[token.address];
-      token.sentimentScore = s ? s.score : 0;
-      token.sentimentBullish = s ? s.bullish : 0;
-      token.sentimentBearish = s ? s.bearish : 0;
-    }
-  } catch { /* non-critical */ }
-
-  const result = { tokens, total };
-  await cache.set(cacheKey, result, TTL.MEDIUM);
-  res.json(result);
-}));
 
 // GET /api/tokens/leaderboard/sentiment - Top sentiment tokens
 router.get('/leaderboard/sentiment', asyncHandler(async (req, res) => {

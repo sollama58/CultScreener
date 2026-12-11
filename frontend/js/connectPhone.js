@@ -120,7 +120,7 @@
       expiresAt = Math.min(expiresAt, minted.expiresAt);
       state.siteDevices = minted.devices;
       setScope(dom.siteDot, dom.siteNote, 'ready',
-        'Your watchlist and holdings, read-only. Trading still needs a wallet on the phone.');
+        'Your holdings and paid tools, read-only. Trading still needs a wallet on the phone.');
     } catch (err) {
       setScope(dom.siteDot, dom.siteNote, 'error', err.message || 'Could not create a code');
     }

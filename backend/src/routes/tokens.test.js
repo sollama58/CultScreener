@@ -345,17 +345,19 @@ describe('GET /api/tokens/leaderboard/conviction', () => {
   });
 });
 
-describe('GET /api/tokens/leaderboard/watchlist', () => {
+// The watchlist leaderboard this test was written for was removed with the Watchlist
+// (2026-12-11); the sentiment leaderboard shares the same lookup and offset bound.
+describe('GET /api/tokens/leaderboard/sentiment', () => {
   test('unnamed mints are looked up on Helius once across offsets; offset is bounded', async () => {
     S.helius = true;
     const offsets = [];
-    dbStub.getMostWatchlistedTokens = async (limit, offset) => {
+    dbStub.getTopSentimentTokens = async (limit, offset) => {
       offsets.push(offset);
-      return { tokens: [{ token_mint: OTHER, watchlist_count: '2' }], total: 1 };
+      return { tokens: [{ token_mint: OTHER, score: 2, bullish: 2, bearish: 0 }], total: 1 };
     };
-    await get('/api/tokens/leaderboard/watchlist?offset=1');
-    await get('/api/tokens/leaderboard/watchlist?offset=2');
-    await get('/api/tokens/leaderboard/watchlist?offset=999999');
+    await get('/api/tokens/leaderboard/sentiment?offset=1');
+    await get('/api/tokens/leaderboard/sentiment?offset=2');
+    await get('/api/tokens/leaderboard/sentiment?offset=999999');
     assert.strictEqual(S.metaCalls.length, 1);
     assert.ok(Math.max(...offsets) <= 1000);
   });

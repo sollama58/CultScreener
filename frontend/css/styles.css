@@ -626,42 +626,6 @@ img {
   color: var(--ink);
 }
 
-/* Wallet connect button: a pill like TrenchScanner's wallet chip. */
-.btn-wallet,
-#connect-wallet {
-  border: 1px solid var(--border);
-  background: var(--surface-2);
-  color: var(--ink);
-  transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
-  font-weight: 500;
-  font-size: 0.8rem;
-  padding: 0.4rem 0.85rem;
-  border-radius: var(--radius-full);
-  gap: 0.45rem;
-}
-
-.btn-wallet:hover,
-#connect-wallet:hover {
-  border-color: var(--border-strong);
-  background: var(--surface-3);
-  color: var(--ink);
-}
-
-#connect-wallet.connected,
-.btn-wallet.connected {
-  font-family: var(--mono);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
-  border-color: var(--border);
-  color: var(--ink);
-  background: var(--surface-2);
-}
-
-#connect-wallet.connected:hover,
-.btn-wallet.connected:hover {
-  background: var(--surface-3);
-  border-color: var(--border-strong);
-}
 
 
 /* =============================================
@@ -1066,26 +1030,6 @@ img {
   border-color: color-mix(in srgb, var(--brand-a) 45%, transparent);
   color: var(--brand-ink);
   background: var(--brand-wash);
-}
-
-.terminal-pill.pill-watchlist {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-}
-
-.terminal-pill.pill-watchlist svg {
-  flex-shrink: 0;
-}
-
-.terminal-pill.pill-watchlist.active {
-  border-color: var(--fire-primary);
-  color: var(--fire-primary);
-  background: var(--fire-glow);
-}
-
-.terminal-pill.pill-watchlist.active svg {
-  fill: var(--fire-primary);
 }
 
 .terminal-pill.pill-elite.active {
@@ -2391,7 +2335,7 @@ select:focus {
   letter-spacing: 0.05em;
 }
 
-/* Action bar — links, socials, watchlist */
+/* Action bar — links and socials */
 .token-actions-bar {
   display: flex;
   align-items: center;
@@ -2438,18 +2382,6 @@ select:focus {
 }
 
 .token-action-chip:hover svg {
-  opacity: 1;
-}
-
-/* Watchlist chip active state */
-.token-action-chip.watchlist-btn-header.active {
-  border-color: var(--fire-primary);
-  color: var(--fire-primary);
-  background: rgba(150, 58, 24, 0.06);
-}
-
-.token-action-chip.watchlist-btn-header.active svg {
-  fill: var(--fire-primary);
   opacity: 1;
 }
 
@@ -2586,18 +2518,6 @@ select:focus {
   color: var(--text-secondary);
 }
 
-/* Watchlist header button */
-.watchlist-btn-header {
-  transition: all var(--transition-fast);
-}
-
-.watchlist-btn-header.active {
-  color: var(--fire-primary);
-}
-
-.watchlist-btn-header.active svg {
-  fill: var(--fire-primary);
-}
 
 
 /* =============================================
@@ -4133,67 +4053,6 @@ select:focus {
 
 
 /* =============================================
-   24. Watchlist Button
-   ============================================= */
-
-.watchlist-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0.3rem;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-  color: var(--text-muted);
-  cursor: pointer;
-  transition: all var(--transition-fast);
-}
-
-.watchlist-btn:hover {
-  color: var(--fire-primary);
-  border-color: var(--border-fire);
-}
-
-.watchlist-btn.active {
-  color: var(--fire-primary);
-}
-
-.watchlist-btn.active .watchlist-icon svg {
-  fill: var(--fire-primary);
-  stroke: var(--fire-primary);
-}
-
-.watchlist-btn-sm {
-  padding: 0.2rem;
-}
-
-.watchlist-btn-sm svg {
-  width: 14px;
-  height: 14px;
-}
-
-.watchlist-icon {
-  display: inline-flex;
-  align-items: center;
-}
-
-#watchlist-count {
-  font-size: 0.62rem;
-  font-weight: 700;
-  font-family: var(--font-mono);
-  background: var(--fire-primary);
-  color: #fff;
-  min-width: 16px;
-  height: 16px;
-  border-radius: var(--radius-full);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 0.3rem;
-}
-
-
-/* =============================================
    25. Wallet Modal / Selector
    ============================================= */
 
@@ -5333,11 +5192,6 @@ select:focus {
 
   .powered-badge { display: none; }
 
-  /* Hide header-actions on mobile — wallet moves into dropdown */
-  .header-actions {
-    display: none;
-  }
-
   /* Hamburger sits at the far right */
   /* Wallet menu aligns to smaller header */
   .wallet-menu-content {
@@ -6158,23 +6012,6 @@ strong {
   font-weight: 600;
 }
 
-/* Wallet button inside mobile dropdown */
-.mobile-nav-wallet {
-  display: flex;
-  margin-top: 0.25rem;
-  padding-top: 0.5rem;
-  border-top: 1px solid var(--border-color);
-}
-
-.mobile-nav-wallet .btn-wallet,
-.mobile-nav-wallet #connect-wallet {
-  width: 100%;
-  justify-content: center;
-  padding: 0.5rem 0.85rem;
-  font-size: 0.82rem;
-  border-radius: var(--radius-sm);
-  max-width: none;
-}
 
 /* Install button inside mobile dropdown */
 .mobile-nav-menu .nav-install-item.installable {
@@ -6820,8 +6657,9 @@ strong {
 /* =============================================
    Arcade skin (2026-12-11): TrenchScanner's look, the "Arcade board" the owner picked of four
    home page mockups. A near-black page on a square grid, gold for what is active, pixel type
-   (Silkscreen) for the brand, tabs, labels and big numbers only; body copy stays Inter. Pages
-   other than home keep their panels; they take the page, header and footer from here.
+   for the brand, tabs, labels and big numbers only; body copy stays Inter. The pixel face is
+   Pixelify Sans (the owner found the first one, Silkscreen, too blocky). Pages other than home
+   keep their panels; they take the page, header and footer from here.
    ============================================= */
 
 :root {
@@ -6838,7 +6676,7 @@ strong {
   --arc-gold-deep: #6b4a05;
   --arc-gold-ink: #120d02;
   --arc-gold-wash: rgba(242, 178, 51, 0.07);
-  --px: 'Silkscreen', var(--mono);
+  --px: 'Pixelify Sans', var(--mono);
   --page: var(--arc-bg);
 }
 
@@ -6918,46 +6756,6 @@ body::before {
   color: var(--arc-gold);
 }
 
-.btn-wallet,
-#connect-wallet {
-  font-family: var(--px);
-  font-size: 11px;
-  font-weight: 400;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  border-radius: 0;
-  padding: 10px 14px;
-  border: 2px solid var(--arc-gold);
-  background: var(--arc-gold);
-  color: var(--arc-gold-ink);
-  box-shadow: 3px 3px 0 var(--arc-gold-deep);
-}
-
-.btn-wallet:hover,
-#connect-wallet:hover {
-  background: #ffc54d;
-  border-color: #ffc54d;
-  color: var(--arc-gold-ink);
-}
-
-#connect-wallet.connected,
-.btn-wallet.connected {
-  font-family: var(--mono);
-  font-size: 0.8rem;
-  text-transform: none;
-  letter-spacing: -0.02em;
-  border: 2px solid var(--arc-edge-2);
-  background: var(--arc-card);
-  color: var(--arc-ink);
-  box-shadow: 3px 3px 0 #000;
-}
-
-#connect-wallet.connected:hover,
-.btn-wallet.connected:hover {
-  background: var(--arc-card-2);
-  border-color: var(--arc-gold);
-}
-
 .nav-hamburger {
   border: 2px solid var(--arc-edge-2);
   border-radius: 0;
@@ -6980,17 +6778,12 @@ body::before {
   color: var(--arc-gold-ink);
 }
 
-.mobile-nav-wallet .btn-wallet,
-.mobile-nav-wallet #connect-wallet {
-  border-radius: 0;
-}
-
 .footer {
   border-top: 2px solid var(--arc-edge);
   background: var(--arc-bg);
 }
 
-/* Page titles on the inner pages (About, Watchlist, Analyze...) in pixel type like the home page. */
+/* Page titles on the inner pages (About, Analyze...) in pixel type like the home page. */
 .page-title {
   font-family: var(--px);
   font-weight: 700;
@@ -7003,3 +6796,49 @@ body::before {
   font-weight: 400;
   letter-spacing: 0.12em;
 }
+
+/* Wallet chip (2026-12-11). The header Connect Wallet button was removed; a wallet shows only
+   where a tool needs one (burn gates, API keys, Connect Phone) as this small chip, rendered by
+   wallet.renderChip into any [data-wallet-chip]. Connected: wallet icon, short address, caret
+   (opens copy / switch / disconnect). Not connected: a quiet "Connect wallet". */
+.wallet-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  height: 28px;
+  padding: 0 10px 0 8px;
+  border: 1px solid var(--arc-edge-2);
+  border-radius: 0;
+  background: var(--arc-card);
+  color: var(--arc-ink-2);
+  font: 500 12px/1 var(--mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  vertical-align: middle;
+  transition: border-color var(--transition-fast), color var(--transition-fast), background var(--transition-fast);
+}
+.wallet-chip[hidden] { display: none; }
+.wallet-chip:hover { border-color: var(--arc-gold); color: var(--arc-ink); background: var(--arc-card-2); }
+.wallet-chip:focus-visible { outline: 2px solid var(--arc-gold); outline-offset: 2px; }
+.wallet-chip svg { flex-shrink: 0; }
+.wallet-chip-mark { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; flex-shrink: 0; }
+.wallet-chip-mark img { width: 14px; height: 14px; border-radius: 3px; }
+.wallet-chip-mark.dot::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #3ecf8e;
+  box-shadow: 0 0 6px rgba(62, 207, 142, 0.6);
+}
+.wallet-chip.linked .wallet-chip-mark { color: var(--arc-gold); }
+.wallet-chip-addr { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--arc-ink); }
+.wallet-chip-caret { display: inline-flex; color: var(--arc-dim); }
+.wallet-chip:hover .wallet-chip-caret { color: var(--arc-gold); }
+
+/* A burn gate's wallet line: the chip, centred like the rest of the gate. */
+.gate-wallet { margin: 0 0 10px; }
+.dl-head .wallet-chip { margin: 0 0 0.75rem; }
+#key-management > .wallet-chip { margin-bottom: 1rem; }

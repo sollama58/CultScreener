@@ -64,14 +64,6 @@ const tokenDetail = {
       this.startPriceRefresh();
       this.startFreshnessTimer();
 
-      // Update watchlist button once watchlist finishes loading (may still be in-flight)
-      this.updateWatchlistButton();
-      window.addEventListener('watchlistReady', () => this.updateWatchlistButton(), { once: true });
-      this._walletConnectedHandler = () => {
-        setTimeout(() => this.updateWatchlistButton(), 500);
-      };
-      window.addEventListener('walletConnected', this._walletConnectedHandler);
-
       // If GeckoTerminal was rate-limited on load, auto-retry market data after 15s
       // so price/mcap/volume fill in without requiring a manual refresh.
       if (this.token.geckoPartial) {
@@ -173,17 +165,6 @@ const tokenDetail = {
     };
     bindHandler(shareBtn, 'click', shareHandler);
 
-    // Watchlist button
-    const watchlistBtn = document.getElementById('watchlist-btn');
-    const watchlistHandler = async () => {
-      if (!this.mint) return;
-      watchlistBtn.disabled = true;
-      await watchlist.toggle(this.mint);
-      this.updateWatchlistButton();
-      watchlistBtn.disabled = false;
-    };
-    bindHandler(watchlistBtn, 'click', watchlistHandler);
-
     // Holders refresh button — debounced to 10s after a manual refresh to prevent spam
     const holdersRefreshBtn = document.getElementById('holders-refresh');
     const holdersRefreshHandler = () => {
@@ -277,10 +258,6 @@ const tokenDetail = {
     }
 
     // Remove wallet connected handler
-    if (this._walletConnectedHandler) {
-      window.removeEventListener('walletConnected', this._walletConnectedHandler);
-      this._walletConnectedHandler = null;
-    }
   },
 
   // Start price refresh (configurable via config.cache.priceRefresh)
@@ -536,20 +513,6 @@ const tokenDetail = {
     }
   },
 
-  // Update watchlist button state
-  updateWatchlistButton() {
-    const btn = document.getElementById('watchlist-btn');
-    if (!btn || !this.mint) return;
-
-    const inWatchlist = typeof watchlist !== 'undefined' && watchlist.has(this.mint);
-    btn.classList.toggle('active', inWatchlist);
-    btn.title = inWatchlist ? 'Remove from watchlist' : 'Add to watchlist';
-    const starSvg = inWatchlist
-      ? `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`
-      : `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`;
-    btn.innerHTML = `${starSvg} ${inWatchlist ? 'Watchlisted' : 'Watchlist'}`;
-  },
-
   // Render token info
   renderToken() {
     const token = this.token;
@@ -566,9 +529,6 @@ const tokenDetail = {
       logoEl.onerror = () => utils.handleImageError(logoEl, utils.getDefaultLogo());
       logoEl.src = utils.proxyImageUrl(token.logoUri || token.logoURI || token.logo) || utils.getDefaultLogo();
     }
-
-    // Update watchlist button
-    this.updateWatchlistButton();
 
     const nameEl = document.getElementById('token-name');
     if (nameEl) nameEl.textContent = token.name || `${this.mint.slice(0, 4)}...${this.mint.slice(-4)}`;
@@ -2223,10 +2183,6 @@ const tokenDetail = {
     this._pausedPolls = {};
 
     // Remove window-level listeners to prevent accumulation on bfcache restore
-    if (this._walletConnectedHandler) {
-      window.removeEventListener('walletConnected', this._walletConnectedHandler);
-      this._walletConnectedHandler = null;
-    }
 
     // Remove all event listeners
     this.unbindEvents();

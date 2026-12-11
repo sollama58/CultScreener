@@ -112,13 +112,17 @@ services:
       - type: redirect
         source: /trenches/*
         destination: https://trenchscanner.app
+      # The Watchlist page (community.html) was removed on 2026-12-11; old links land on home.
+      - type: redirect
+        source: /community
+        destination: /
+      - type: redirect
+        source: /community.html
+        destination: /
       # Extensionless URLs for the hand-authored pages. There is deliberately no /token/*
       # rewrite: token.html loads its css/ and js/ with relative paths and reads the mint from
       # ?mint=, so under /token/<mint> it rendered unstyled, scriptless and blank. Every link
       # in the site is token.html?mint=<mint>.
-      - type: rewrite
-        source: /community
-        destination: /community.html
       - type: rewrite
         source: /about
         destination: /about.html
@@ -324,8 +328,9 @@ databases:
 #      Settings > Redirects/Rewrites - add these as Redirect:
 #        /trenches    ->  https://trenchscanner.app
 #        /trenches/*  ->  https://trenchscanner.app
+#        /community   ->  /
+#        /community.html  ->  /
 #      and these as Rewrite:
-#        /community   ->  /community.html
 #        /about       ->  /about.html
 #        /share/*     ->  https://cultscreener-api.onrender.com/share/*
 #      (the last one is what makes holdex.live/share/<mint> links work)

@@ -269,7 +269,9 @@ async function initializeDatabase() {
       WHEN OTHERS THEN NULL;
       END $$;
 
-      -- Watchlist table for user favorites
+      -- Watchlist table. The Watchlist feature was removed on 2026-12-11 and nothing writes here
+      -- any more; the table and its rows stay (wallet data deletion still clears them) until the
+      -- owner decides to drop it.
       CREATE TABLE IF NOT EXISTS watchlist (
         id SERIAL PRIMARY KEY,
         wallet_address VARCHAR(44) NOT NULL,
@@ -1691,132 +1693,9 @@ async function getPendingSubmissions(limit = 50) {
   return result.rows;
 }
 
-// ==========================================
-// Watchlist operations
-// ==========================================
-
 // Advisory lock namespaces (first key of the two-key form) for per-row serialisation
-const WATCHLIST_LOCK_NS = 0x57544c53; // 'WTLS'
 const SENTIMENT_LOCK_NS = 0x53454e54; // 'SENT'
 const lockKeyOf = (text) => crypto.createHash('sha256').update(text).digest().readInt32BE(0);
-
-// Watchlist add with limit enforcement. The count and the insert run under a per-wallet
-// lock: on their own, two concurrent adds both counted 99 and both inserted.
-async function addToWatchlistAtomic(walletAddress, tokenMint, maxItems = 100) {
-  if (!pool) return { limitReached: true };
-
-  const client = await pool.connect();
-  let result;
-  try {
-    await client.query('BEGIN');
-    await client.query('SELECT pg_advisory_xact_lock($1, $2)', [WATCHLIST_LOCK_NS, lockKeyOf(walletAddress)]);
-    result = await client.query(
-      `INSERT INTO watchlist (wallet_address, token_mint)
-       SELECT $1::text, $2::text
-       WHERE (SELECT COUNT(*) FROM watchlist WHERE wallet_address = $1::text) < $3::int
-       ON CONFLICT (wallet_address, token_mint) DO NOTHING
-       RETURNING *`,
-      [walletAddress, tokenMint, maxItems]
-    );
-    await client.query('COMMIT');
-  } catch (err) {
-    await client.query('ROLLBACK').catch(() => {});
-    throw err;
-  } finally {
-    client.release();
-  }
-  if (result.rows.length === 0) {
-    const exists = await isInWatchlist(walletAddress, tokenMint);
-    if (exists) return { wallet_address: walletAddress, token_mint: tokenMint, exists: true };
-    return { limitReached: true };
-  }
-  return result.rows[0];
-}
-
-// Add token to user's watchlist
-async function addToWatchlist(walletAddress, tokenMint) {
-  if (!pool) return null;
-  const result = await pool.query(
-    `INSERT INTO watchlist (wallet_address, token_mint)
-     VALUES ($1, $2)
-     ON CONFLICT (wallet_address, token_mint) DO NOTHING
-     RETURNING *`,
-    [walletAddress, tokenMint]
-  );
-  return result.rows[0] || { wallet_address: walletAddress, token_mint: tokenMint, exists: true };
-}
-
-// Remove token from user's watchlist
-async function removeFromWatchlist(walletAddress, tokenMint) {
-  if (!pool) return null;
-  const result = await pool.query(
-    `DELETE FROM watchlist
-     WHERE wallet_address = $1 AND token_mint = $2
-     RETURNING *`,
-    [walletAddress, tokenMint]
-  );
-  return result.rows[0];
-}
-
-// Get user's watchlist
-async function getWatchlist(walletAddress) {
-  if (!pool) return [];
-  const result = await pool.query(
-    `SELECT w.token_mint, t.name, t.symbol, t.logo_uri, w.added_at
-     FROM watchlist w
-     LEFT JOIN tokens t ON w.token_mint = t.mint_address
-     WHERE w.wallet_address = $1
-     ORDER BY w.id DESC`,
-    [walletAddress]
-  );
-  return result.rows.map(row => ({
-    mint: row.token_mint,
-    name: row.name,
-    symbol: row.symbol,
-    logoUri: row.logo_uri,
-    addedAt: row.added_at
-  }));
-}
-
-// Check if token is in user's watchlist
-async function isInWatchlist(walletAddress, tokenMint) {
-  if (!pool) return false;
-  const result = await pool.query(
-    `SELECT 1 FROM watchlist
-     WHERE wallet_address = $1 AND token_mint = $2`,
-    [walletAddress, tokenMint]
-  );
-  return result.rows.length > 0;
-}
-
-// Check multiple tokens against watchlist (for batch operations)
-async function checkWatchlistBatch(walletAddress, tokenMints) {
-  if (!pool) return {};
-  if (!tokenMints || tokenMints.length === 0) return {};
-
-  const result = await pool.query(
-    `SELECT token_mint FROM watchlist
-     WHERE wallet_address = $1 AND token_mint = ANY($2)`,
-    [walletAddress, tokenMints]
-  );
-
-  // Return a map of mint -> true for items in watchlist
-  const watchlistMap = {};
-  result.rows.forEach(row => {
-    watchlistMap[row.token_mint] = true;
-  });
-  return watchlistMap;
-}
-
-// Get watchlist count for a user
-async function getWatchlistCount(walletAddress) {
-  if (!pool) return 0;
-  const result = await pool.query(
-    `SELECT COUNT(*) as count FROM watchlist WHERE wallet_address = $1`,
-    [walletAddress]
-  );
-  return parseInt(result.rows[0].count);
-}
 
 // ==========================================
 // API Key operations
@@ -2112,7 +1991,7 @@ async function getAdminStats() {
   const [
     pendingSubs, approvedSubs, rejectedSubs, totalSubs,
     totalVotes, totalTokens, totalApiKeys, activeApiKeys,
-    watchlistEntries, recentSubs, recentVotes, newBugs
+    recentSubs, recentVotes, newBugs
   ] = await Promise.all([
     safeCount("SELECT COUNT(*) as count FROM submissions WHERE status = 'pending'"),
     safeCount("SELECT COUNT(*) as count FROM submissions WHERE status = 'approved'"),
@@ -2122,7 +2001,6 @@ async function getAdminStats() {
     safeCount("SELECT COUNT(*) as count FROM tokens"),
     safeCount("SELECT COUNT(*) as count FROM api_keys"),
     safeCount("SELECT COUNT(*) as count FROM api_keys WHERE is_active = true"),
-    safeCount("SELECT COUNT(*) as count FROM watchlist"),
     safeCount("SELECT COUNT(*) as count FROM submissions WHERE created_at > NOW() - INTERVAL '24 hours'"),
     safeCount("SELECT COUNT(*) as count FROM votes WHERE created_at > NOW() - INTERVAL '24 hours'"),
     safeCount("SELECT COUNT(*) as count FROM bug_reports WHERE status = 'new'")
@@ -2132,7 +2010,6 @@ async function getAdminStats() {
   stats.votes = totalVotes;
   stats.tokens = totalTokens;
   stats.apiKeys = { total: totalApiKeys, active: activeApiKeys };
-  stats.watchlistEntries = watchlistEntries;
   stats.recentSubmissions = recentSubs;
   stats.recentVotes = recentVotes;
   stats.bugReports = newBugs;
@@ -2580,34 +2457,6 @@ async function getTokensByCategory(category, limit = 50, offset = 0) {
 // ==========================================
 // Community Leaderboard operations
 // ==========================================
-
-// Get tokens ranked by watchlist count (most watchlisted first)
-async function getMostWatchlistedTokens(limit = 25, offset = 0) {
-  if (!pool) return { tokens: [], total: 0 };
-
-  const [dataResult, countResult] = await Promise.all([
-    pool.query(
-      `SELECT w.token_mint, COUNT(*) AS watchlist_count,
-              t.name, t.symbol, t.logo_uri,
-              t.price, t.market_cap, t.volume_24h, t.price_change_24h
-       FROM watchlist w
-       LEFT JOIN tokens t ON w.token_mint = t.mint_address
-       GROUP BY w.token_mint, t.name, t.symbol, t.logo_uri,
-                t.price, t.market_cap, t.volume_24h, t.price_change_24h
-       ORDER BY watchlist_count DESC
-       LIMIT $1 OFFSET $2`,
-      [limit, offset]
-    ),
-    pool.query(
-      `SELECT COUNT(DISTINCT token_mint) AS total FROM watchlist`
-    )
-  ]);
-
-  return {
-    tokens: dataResult.rows,
-    total: parseInt(countResult.rows[0]?.total || 0)
-  };
-}
 
 // Get tokens ranked by sentiment score (most bullish first)
 async function getTopSentimentTokens(limit = 25, offset = 0) {
@@ -3957,14 +3806,6 @@ module.exports = {
   getVoteTally,
   checkHealth,
   calculateVoteWeight,
-  // Watchlist operations
-  addToWatchlist,
-  addToWatchlistAtomic,
-  removeFromWatchlist,
-  getWatchlist,
-  isInWatchlist,
-  checkWatchlistBatch,
-  getWatchlistCount,
   // API Key operations
   createApiKey,
   getApiKeyByHash,
@@ -4002,7 +3843,6 @@ module.exports = {
   setTokenLogoIfMissing,
   getTokenConvictionRank,
   // Community leaderboards
-  getMostWatchlistedTokens,
   getTopSentimentTokens,
   // Token calls
   callToken,

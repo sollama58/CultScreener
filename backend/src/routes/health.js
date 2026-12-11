@@ -254,7 +254,6 @@ router.get('/stats', statsLimiter, asyncHandler(async (req, res) => {
       },
       features: {
         communitySubmissions: true,
-        watchlist: true,
         sentimentVoting: true
       }
     });

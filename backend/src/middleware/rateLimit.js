@@ -90,8 +90,7 @@ const adminLoginLimiter = rateLimit({
 });
 
 // Admin panel writes (label toggles, approvals, announcements). Mounted after validateAdminSession,
-// with its own budget: sharing the public strictLimiter (10/min, same per-IP counter as votes and
-// watchlist writes) stopped an admin at the 11th click in a minute.
+// with its own budget: sharing the public strictLimiter (10/min, same per-IP counter as votes) stopped an admin at the 11th click in a minute.
 const adminWriteLimiter = rateLimit({
   windowMs: 60000,
   max: parseInt(process.env.ADMIN_WRITE_RATE_LIMIT_MAX, 10) || 120,

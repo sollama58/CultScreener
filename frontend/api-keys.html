@@ -12,8 +12,8 @@
   <link rel="manifest" href="/manifest.json">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=30">
+  <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400..700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css?v=31">
   <style>
     .api-page {
       display: grid;
@@ -40,28 +40,6 @@
     }
 
     /* ── Wallet badge ─────────────────────────────────────── */
-    .wallet-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.5rem;
-      padding: 0.35rem 0.75rem;
-      background: var(--bg-tertiary);
-      border: 1px solid var(--border-color);
-      border-radius: var(--radius-full);
-      font-family: var(--font-mono);
-      font-size: 0.8rem;
-      color: var(--text-secondary);
-      margin-bottom: 1.25rem;
-    }
-
-    .wallet-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--green);
-      flex-shrink: 0;
-    }
-
     /* ── Loading skeleton ─────────────────────────────────── */
     #key-loading {
       display: none;
@@ -502,16 +480,12 @@
       </a>
       <nav class="nav">
         <a href="/" class="nav-link">Screener</a>
-        <a href="community.html" class="nav-link">Watchlist</a>
         <!-- API tab hidden for now; uncomment to restore. Page still works at /api-keys.html -->
         <!-- <a href="api-keys.html" class="nav-link active">API</a> -->
         <a href="about.html" class="nav-link">About</a>
         <a href="cultify.html" class="nav-link">Analyze</a>
         <a href="https://trenchscanner.app" class="nav-link" target="_blank" rel="noopener">TrenchScanner</a>
       </nav>
-      <div class="header-actions">
-        <button class="btn btn-wallet" id="connect-wallet">Connect Wallet</button>
-      </div>
     </div>
   </header>
 
@@ -537,10 +511,8 @@
 
         <!-- Connected -->
         <div id="key-management" style="display: none;">
-          <div class="wallet-badge">
-            <span class="wallet-dot"></span>
-            <span id="wallet-address-display">—</span>
-          </div>
+          <!-- Wallet chip (wallet.renderChip): address plus copy / switch / disconnect -->
+          <button data-wallet-chip="connected"></button>
 
           <!-- Loading -->
           <div id="key-loading">
@@ -790,11 +762,11 @@
     </div>
   </main>
 
-  <script src="js/config.js?v=5"></script>
-  <script src="js/api.js?v=23"></script>
+  <script src="js/config.js?v=6"></script>
+  <script src="js/api.js?v=24"></script>
   <script src="js/deviceLink.js?v=4"></script>
-  <script src="js/wallet.js?v=7"></script>
-  <script src="js/apiKeys.js?v=6"></script>
+  <script src="js/wallet.js?v=8"></script>
+  <script src="js/apiKeys.js?v=7"></script>
 </body>
 </html>
 

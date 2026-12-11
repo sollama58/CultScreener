@@ -40,7 +40,7 @@ const boardShot = (() => {
   const col = k => d().cssVar(C[k][0], C[k][1]);
   const font = () => d().cssVar('--font', 'Inter, system-ui, sans-serif');
   const mono = () => d().cssVar('--mono', 'ui-monospace, monospace');
-  const px = () => `Silkscreen, ${mono()}`;
+  const px = () => `'Pixelify Sans', ${mono()}`;
 
   // Token metadata is whatever the deployer wrote: it only ever reaches fillText here, never HTML
   function label(t) {
@@ -99,8 +99,8 @@ const boardShot = (() => {
   function fontsReady() {
     if (typeof document === 'undefined' || !document.fonts || !document.fonts.load) return Promise.resolve();
     const load = Promise.all([
-      document.fonts.load('400 20px Silkscreen'),
-      document.fonts.load('700 20px Silkscreen'),
+      document.fonts.load("400 20px 'Pixelify Sans'"),
+      document.fonts.load("700 20px 'Pixelify Sans'"),
     ]).catch(() => {});
     return Promise.race([load, new Promise(r => setTimeout(r, 2500))]);
   }
@@ -170,7 +170,7 @@ const boardShot = (() => {
     return w;
   }
 
-  // A figure in the pixel face. Silkscreen's % reads as a Z at a glance, so a trailing % is set
+  // A figure in the pixel face. A pixel % reads as a Z at a glance, so a trailing % is set
   // in Inter beside it. Returns the width drawn.
   function figure(ctx, text, x, y, size, { color, align = 'left', glow = 0 }) {
     const pct = text.endsWith('%');
