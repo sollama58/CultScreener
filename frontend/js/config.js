@@ -36,8 +36,7 @@ const config = {
 
   // Feature flags (NOTE: currently informational only — not enforced by frontend code)
   features: {
-    enableWalletConnect: true,
-    enableWatchlist: true
+    enableWalletConnect: true
   },
 
   // UI Configuration

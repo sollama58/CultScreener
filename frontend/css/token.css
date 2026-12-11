@@ -579,9 +579,6 @@
   text-decoration: none;
 }
 
-.token-page .watchlist-btn-header.active { border-color: rgba(150, 58, 24, 0.45); }
-.token-page .watchlist-btn-header.active svg { color: var(--brand-ink); }
-
 /* ---------- KPIs ---------- */
 .tp-kpis {
   display: grid;

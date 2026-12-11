@@ -112,7 +112,6 @@ const admin = {
   _applyStats(s) {
     if (!s) return;
     this.setText('stat-tokens', s.tokens);
-    this.setText('stat-watchlist', s.watchlistEntries);
     this.setText('stat-votes', s.votes);
     this.setText('stat-pending', s.submissions?.pending);
     this.setText('stat-approved', s.submissions?.approved);

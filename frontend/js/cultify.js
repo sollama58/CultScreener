@@ -529,6 +529,14 @@
   }
   window.addEventListener('walletConnected', onGateViewerChanged);
   window.addEventListener('walletLinked', onGateViewerChanged);
+  // Disconnecting from the gate's wallet chip: show the gate again with its Connect button
+  // rather than a Burn button for a wallet that is gone.
+  window.addEventListener('walletDisconnected', () => {
+    if (burnGateMint && document.getElementById('cultify-burn-btn') && !burnInProgress) {
+      mintInput.value = burnGateMint;
+      handleCultify();
+    }
+  });
 
   async function showBurnGate(mint) {
     burnGateMint = mint;
@@ -544,7 +552,9 @@
     if (!connected) {
       html += '<button class="cultify-burn-btn" id="cultify-connect-btn">Connect Wallet</button>';
     } else {
-      html += `<p style="font-size:0.75rem;color:var(--text-dim);margin-bottom:0.5rem;">Wallet: ${wallet.address.slice(0, 4)}...${wallet.address.slice(-4)}</p>`;
+      // The wallet chip (wallet.renderChip) is the only wallet control on this page since the
+      // header button went (2026-12-11): it opens copy / switch / disconnect.
+      html += '<p class="gate-wallet"><button data-wallet-chip="connected"></button></p>';
       html += '<p id="cultify-balance" style="font-size:0.78rem;color:var(--text-muted);margin-bottom:0.75rem;">Loading balance...</p>';
       html += '<button class="cultify-burn-btn" id="cultify-burn-btn" disabled>Burn & Analyze</button>';
     }
@@ -552,6 +562,7 @@
     html += '<div id="cultify-burn-error"></div>';
     html += '</div>';
     showStatus(html);
+    if (connected) wallet.renderChips(statusEl);
 
     if (!connected) {
       // Connecting dispatches walletConnected, which re-renders the gate (listener above)

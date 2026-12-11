@@ -1,8 +1,8 @@
-/* global api, utils, tokenTable, wallet, toast, boardShot, latencyTracker */
+/* global api, utils, tokenTable, toast, boardShot, latencyTracker */
 // The home page board (2026-12-11, the "Arcade board" redesign). One table replaces the five
 // home tabs it grew out of: Diamond Hands, Performance, Tech, Emerging and vs SOL.
 //
-// Two controls drive it. The list tabs pick WHICH tokens (All, Watchlist, Tech, Emerging) and the
+// Two controls drive it. The list tabs pick WHICH tokens (All, Tech, Emerging) and the
 // "Rank by" row picks HOW they are ranked (Diamond Hands score, ATH or now since listing, vs SOL,
 // held 3mo+, holders). Every list can be ranked every way, which the old tabs could not do (Tech
 // and Emerging were random order, Performance and vs SOL always covered every token). The column
@@ -20,7 +20,6 @@ const homeBoard = {
   sort: 'dh',
   dir: 'desc',
   _board: null,          // every curated token, shuffled once per load (unscored ones keep that order)
-  _watch: null,          // the viewer's watchlist rows (curated or not), loaded on demand
   _rows: [],             // the current list after search and market cap filters, sorted
   benchmarks: { sol: null, btc: null },
   _loading: false,
@@ -31,7 +30,6 @@ const homeBoard = {
 
   LISTS: {
     all: { label: 'All', test: () => true },
-    watchlist: { label: 'Watchlist', test: () => true },
     tech: { label: 'Tech', test: t => !!t.techCoin },
     emerging: { label: 'Emerging', test: t => !!t.emergingCult },
   },
@@ -132,8 +130,8 @@ const homeBoard = {
     }
     // Own keys only: #list=constructor must not find Object.prototype members.
     const own = (o, k) => k != null && Object.prototype.hasOwnProperty.call(o, k);
-    // A watchlist link opens All for a visitor with no wallet; the tab asks them to connect.
-    if (own(this.LISTS, list) && !(list === 'watchlist' && !this.viewer())) this.list = list;
+    // An old #list=watchlist link (the Watchlist was removed 2026-12-11) falls through to All.
+    if (own(this.LISTS, list)) this.list = list;
     if (own(this.LENSES, rank)) { this.sort = rank; this.dir = 'desc'; }
   },
 
@@ -143,10 +141,6 @@ const homeBoard = {
     if (this.sort !== 'dh' && this.LENSES[this.sort]) parts.push(`rank=${this.sort}`);
     const hash = parts.length ? `#${parts.join('&')}` : '';
     if (location.hash !== hash) history.replaceState(null, '', location.pathname + location.search + hash);
-  },
-
-  viewer() {
-    return typeof wallet !== 'undefined' && wallet.viewerAddress ? wallet.viewerAddress() : null;
   },
 
   // ── init and loading ────────────────────────────────────
@@ -162,17 +156,6 @@ const homeBoard = {
     this.loadData();
     this.loadBenchmarks();
 
-    const reloadWatch = () => {
-      this._watch = null;
-      if (this.list === 'watchlist') this.loadData();
-    };
-    window.addEventListener('walletConnected', reloadWatch);
-    window.addEventListener('walletLinked', reloadWatch);
-    window.addEventListener('walletDisconnected', () => {
-      this._watch = null;
-      if (this.list === 'watchlist') this.setList('all');
-      else this.renderTabs();
-    });
     window.addEventListener('hashchange', () => {
       const before = `${this.list}|${this.sort}`;
       this.readHash();
@@ -239,18 +222,13 @@ const homeBoard = {
 
   setList(list, opts = {}) {
     if (!this.LISTS[list]) return;
-    if (list === 'watchlist' && !this.viewer()) {
-      if (typeof toast !== 'undefined') toast.info('Connect your wallet to see your watchlist');
-      if (typeof wallet !== 'undefined' && wallet.connect) wallet.connect();
-      return;
-    }
     this.list = list;
     this.currentPage = 1;
     this.renderTabs();
     if (opts.focus) this.root.querySelector(`#board-tabs [data-list="${list}"]`)?.focus();
     this.writeHash();
     // After a failed load, picking a tab tries again (the error row says so).
-    if (!this._board || (list === 'watchlist' && !this._watch)) this.loadData();
+    if (!this._board) this.loadData();
     else this.renderRows();
   },
 
@@ -286,7 +264,7 @@ const homeBoard = {
     const t0 = performance.now();
     let ok = true;
     const body = this.root.querySelector('#board-body');
-    if (!this._board || (this.list === 'watchlist' && !this._watch)) {
+    if (!this._board) {
       this.setStatus('LOADING', 'loading');
       body.innerHTML = `<tr class="loading-row"><td colspan="${this.colCount()}"><div class="loading-state"><div class="loading-spinner"></div><span>Loading the board...</span></div></td></tr>`;
     }
@@ -302,7 +280,6 @@ const homeBoard = {
         this._board = all;
         if (all.some(t => !t.holders)) this._scheduleHolderRefresh();
       }
-      if (this.list === 'watchlist' && !this._watch) await this.loadWatchlist();
       this._loadFailed = false;
       this.renderTabs();
       this.renderRows();
@@ -321,54 +298,6 @@ const homeBoard = {
         this.loadData();
       }
     }
-  },
-
-  // The viewer's watchlist: curated tokens come from the board with every figure; anything else
-  // they saved gets name, logo, price and market cap from the batch endpoint.
-  async loadWatchlist() {
-    const viewer = this.viewer();
-    if (!viewer) { this._watch = []; return; }
-    const data = await api.watchlist.get(viewer);
-    const saved = data?.tokens || [];
-    const byMint = new Map(this._board.map(t => [t.mintAddress, t]));
-    const rows = [];
-    const missing = [];
-    saved.forEach((s, i) => {
-      const mint = s.mint;
-      if (!mint) return;
-      const b = byMint.get(mint);
-      if (b) { rows.push(b); return; }
-      const row = {
-        mintAddress: mint,
-        address: mint,
-        name: s.name || `${mint.slice(0, 4)}...${mint.slice(-4)}`,
-        symbol: s.symbol || '',
-        logoUri: s.logoUri || s.logo_uri || null,
-        marketCap: null,
-        conviction: {},
-        _originalIndex: this._board.length + i,
-      };
-      rows.push(row);
-      missing.push(row);
-    });
-    if (missing.length) {
-      try {
-        const batch = await api.tokens.getBatch(missing.map(t => t.mintAddress));
-        const found = new Map((Array.isArray(batch) ? batch : []).filter(Boolean).map(d => [d.address || d.mintAddress, d]));
-        missing.forEach(t => {
-          const d = found.get(t.mintAddress);
-          if (!d) return;
-          t.name = d.name || t.name;
-          t.symbol = d.symbol || t.symbol;
-          t.logoUri = d.logoUri || d.logoURI || t.logoUri;
-          t.price = d.price ?? null;
-          t.marketCap = d.marketCap ?? null;
-          t.priceChange24h = d.priceChange24h ?? null;
-          t.conviction = d.conviction || {};
-        });
-      } catch (_) { /* names and prices for uncurated saves are best-effort */ }
-    }
-    this._watch = rows;
   },
 
   async loadBenchmarks() {
@@ -421,7 +350,6 @@ const homeBoard = {
   // ── rendering ───────────────────────────────────────────
 
   listRows(list) {
-    if (list === 'watchlist') return this._watch ? this._watch.slice() : [];
     const test = this.LISTS[list].test;
     return (this._board || []).filter(test);
   },
@@ -430,9 +358,7 @@ const homeBoard = {
     const el = this.root.querySelector('#board-tabs');
     const html = Object.keys(this.LISTS).map(k => {
       const on = this.list === k;
-      let n = '';
-      if (k === 'watchlist') n = this._watch ? this._watch.length : '';
-      else if (this._board) n = this.listRows(k).length;
+      const n = this._board ? this.listRows(k).length : '';
       return `<button type="button" class="board-tab${on ? ' on' : ''}" role="tab" id="board-tab-${k}" data-list="${k}" aria-selected="${on}" aria-controls="board-panel" tabindex="${on ? 0 : -1}">${this.LISTS[k].label}${n !== '' ? `<span class="board-tab-n">${n}</span>` : ''}</button>`;
     }).join('');
     el.innerHTML = html;
@@ -553,7 +479,6 @@ const homeBoard = {
       const filtered = q || lo != null || hi != null;
       let msg;
       if (filtered) msg = ['No tokens match', 'Clear the search or the market cap filter.'];
-      else if (this.list === 'watchlist') msg = ['Your watchlist is empty', 'Open a token and tap the star to add it here.'];
       else msg = ['Nothing here yet', 'No curated tokens are in this list yet.'];
       body.innerHTML = tokenTable.emptyRow(this.colCount(), msg[0], msg[1]);
       return;
@@ -627,7 +552,7 @@ const homeBoard = {
   shareSpec() {
     const list = this._rows.filter(t => this.value(t, this.sort) != null)
       .map(t => ({ ...t, _v: this.value(t, this.sort) }));
-    const scope = [this.list === 'all' ? 'All tokens' : this.list === 'watchlist' ? 'My watchlist' : this.LISTS[this.list].label];
+    const scope = [this.list === 'all' ? 'All tokens' : this.LISTS[this.list].label];
     const { q, lo, hi } = this.filters();
     const mcap = this.root.querySelector('#board-mcap');
     if (lo != null || hi != null) scope.push(mcap.options[mcap.selectedIndex]?.text || 'MCap filter');

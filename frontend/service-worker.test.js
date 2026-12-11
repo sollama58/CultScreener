@@ -158,8 +158,6 @@ test('image-proxy and wallet-keyed API reads are passed through, never stored', 
   const { handlers } = load();
   for (const path of [
     '/api/image-proxy?url=x',
-    '/api/watchlist/WALLET',
-    '/api/watchlist/WALLET/count',
     '/api/sentiment/MINT?wallet=W',
     '/api/utilities/my-access?wallet=W',
     '/api/tokens/MINT/holder/WALLET',

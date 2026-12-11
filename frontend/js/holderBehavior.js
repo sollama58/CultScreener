@@ -276,6 +276,11 @@
   window.addEventListener('walletLinked', () => {
     if (burnGateMint && document.getElementById('hb-connect-btn')) handleAnalyzeClick(burnGateMint);
   });
+  // Disconnecting from the gate's wallet chip (the only wallet control on the page since the
+  // header button went, 2026-12-11) puts the Connect button back instead of a stale Burn button.
+  window.addEventListener('walletDisconnected', () => {
+    if (burnGateMint && document.getElementById('hb-burn-btn') && !burnInProgress) showBurnGate(burnGateMint);
+  });
 
   async function showBurnGate(mint) {
     burnGateMint = mint;
@@ -300,13 +305,14 @@
       html += `<button class="cultify-burn-btn" id="hb-connect-btn">Connect Wallet</button>`;
     } else {
       html += `
-        <p class="hb-wallet-line">Wallet: ${escHtml(shortAddr(wallet.address))}</p>
+        <p class="hb-wallet-line gate-wallet"><button data-wallet-chip="connected"></button></p>
         <p id="hb-balance-line" class="hb-balance-line">Loading balance...</p>
         <button class="cultify-burn-btn" id="hb-burn-btn" disabled>Burn &amp; Analyze</button>`;
     }
     html += `<div id="hb-burn-error"></div>`;
 
     openModal(html);
+    if (connected) wallet.renderChips(document.getElementById('hb-modal-body'));
 
     if (!connected) {
       // Connecting dispatches walletConnected, which the listener above handles

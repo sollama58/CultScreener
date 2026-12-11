@@ -409,7 +409,7 @@ const api = {
       );
     },
 
-    // Batch fetch multiple tokens in one request (optimized for watchlist)
+    // Batch fetch multiple tokens in one request (optimized for lists)
     // Reduces N individual requests to 1 batch request
     async getBatch(mints) {
       if (!mints || mints.length === 0) {
@@ -576,18 +576,6 @@ const api = {
       apiCache.clearPattern(`tokens:detail:${mint}`);
     },
 
-    // Community leaderboards
-    async leaderboardWatchlist(params = {}) {
-      const query = new URLSearchParams(params).toString();
-      const cacheKey = `tokens:leaderboard:watchlist:${query}`;
-      return apiCache.getOrFetch(
-        cacheKey,
-        () => api.request(`/api/tokens/leaderboard/watchlist?${query}`),
-        apiCache.TTL.tokenList,
-        true
-      );
-    },
-
     async leaderboardConviction(params = {}, options = {}) {
       const query = new URLSearchParams(params).toString();
       const cacheKey = `tokens:leaderboard:conviction:${query}`;
@@ -613,49 +601,6 @@ const api = {
         5 * 60 * 1000,
         true
       );
-    }
-  },
-
-  // Watchlist endpoints
-  watchlist: {
-    async get(wallet) {
-      return api.request(`/api/watchlist/${wallet}`);
-    },
-
-    // No signature: the server takes watchlist writes for the connected wallet as they are.
-    // Add is idempotent, so the normal retries are safe.
-    async add(wallet, tokenMint) {
-      return api.request('/api/watchlist', {
-        method: 'POST',
-        body: JSON.stringify({ wallet, tokenMint })
-      });
-    },
-
-    // retries: 1 - a retried remove that already went through answers 404 'not in watchlist'
-    async remove(wallet, tokenMint) {
-      return api.request('/api/watchlist', {
-        method: 'DELETE',
-        retries: 1,
-        body: JSON.stringify({ wallet, tokenMint })
-      });
-    },
-
-    async check(wallet, tokenMint) {
-      return api.request('/api/watchlist/check', {
-        method: 'POST',
-        body: JSON.stringify({ wallet, tokenMint })
-      });
-    },
-
-    async checkBatch(wallet, tokenMints) {
-      return api.request('/api/watchlist/check-batch', {
-        method: 'POST',
-        body: JSON.stringify({ wallet, tokenMints })
-      });
-    },
-
-    async getCount(wallet) {
-      return api.request(`/api/watchlist/${wallet}/count`);
     }
   },
 
@@ -1256,15 +1201,6 @@ const utils = {
       if (link.classList.contains('active')) a.classList.add('active');
       dropdown.appendChild(a);
     });
-
-    // Move the real wallet button into the dropdown (only on mobile)
-    const walletBtn = document.getElementById('connect-wallet');
-    if (walletBtn && window.matchMedia('(max-width: 768px)').matches) {
-      const wrapper = document.createElement('div');
-      wrapper.className = 'mobile-nav-wallet';
-      wrapper.appendChild(walletBtn);
-      dropdown.appendChild(wrapper);
-    }
 
     document.body.appendChild(dropdown);
 

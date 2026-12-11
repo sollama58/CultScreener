@@ -366,17 +366,6 @@ if (!DB_URL) {
   });
 
   describe('concurrent writes', () => {
-    test('the watchlist cap holds against simultaneous adds', async () => {
-      const WALLET = 'FreshCap11111111111111111111111111111111111';
-      await db.pool.query(
-        `INSERT INTO watchlist (wallet_address, token_mint)
-         SELECT $1, 'CapMint' || g FROM generate_series(1, 98) g`, [WALLET]);
-      const results = await Promise.all([1, 2, 3, 4, 5].map(i => db.addToWatchlistAtomic(WALLET, `CapNew${i}`, 100)));
-      const { rows } = await db.pool.query('SELECT COUNT(*)::int AS n FROM watchlist WHERE wallet_address = $1', [WALLET]);
-      assert.strictEqual(rows[0].n, 100);
-      assert.strictEqual(results.filter(r => r.limitReached).length, 3);
-    });
-
     test('simultaneous sentiment changes from one wallet keep the tally in step with the votes', async () => {
       const WALLET = 'FreshSent1111111111111111111111111111111111';
       for (let round = 0; round < 5; round++) {

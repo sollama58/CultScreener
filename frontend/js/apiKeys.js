@@ -73,12 +73,7 @@ const apiKeysPage = {
     document.getElementById('key-not-connected').style.display = 'none';
     document.getElementById('key-management').style.display = 'block';
 
-    const walletEl = document.getElementById('wallet-address-display');
-    if (walletEl && this.currentWallet) {
-      const short = `${this.currentWallet.slice(0, 6)}...${this.currentWallet.slice(-4)}`;
-      walletEl.textContent = short;
-      walletEl.title = this.currentWallet;
-    }
+    // The wallet chip above the key (data-wallet-chip) shows the address; wallet.js renders it.
   },
 
   showLoading() {

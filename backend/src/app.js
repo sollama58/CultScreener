@@ -28,7 +28,6 @@ if (process.env.NODE_ENV !== 'production' && (process.env.DATABASE_URL || proces
 
 // Import routes
 const tokenRoutes = require('./routes/tokens');
-const watchlistRoutes = require('./routes/watchlist');
 const deviceRoutes = require('./routes/device');
 const { validateDeviceSession } = require('./middleware/validation');
 const healthRoutes = require('./routes/health');
@@ -775,7 +774,6 @@ app.get('/api/image-proxy', imageProxyLimiter, async (req, res) => {
 
 // API Routes
 app.use('/api/tokens', tokenRoutes);
-app.use('/api/watchlist', watchlistRoutes);
 // Mobile Connect. The resolver runs ahead of the router (and only for these routes) so
 // /api/device/me can answer from the X-Device-Session header; it is deliberately non-blocking,
 // so an absent or stale header just means "not linked" rather than an error.
@@ -803,7 +801,6 @@ app.get('/', (req, res) => {
     docs: '/health/detailed',
     endpoints: {
       tokens: '/api/tokens',
-      watchlist: '/api/watchlist',
       sentiment: '/api/sentiment',
       curated: '/api/curated',
       health: '/health',

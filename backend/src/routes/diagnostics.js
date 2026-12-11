@@ -77,7 +77,7 @@ router.use((req, res, next) => {
 const ROUTES = {
   'helius-credits': 'Helius credit spend: last 31 days by method and by job/route, last 48 hours, month to date and projected. ?fresh=true skips the 30s cache.',
   health: 'Detailed health: database, RPC, cache, Jupiter, circuit breakers, request queues, memory, job queue. Always 200; read .status.',
-  stats: 'Admin dashboard counts: submissions, votes, tokens, API keys, watchlist, bug reports.',
+  stats: 'Admin dashboard counts: submissions, votes, tokens, API keys, bug reports.',
   'king-of-pill': 'King of the Pill: the override, the automatic King and the last 10 reigns.'
 };
 

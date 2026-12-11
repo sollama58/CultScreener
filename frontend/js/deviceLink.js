@@ -7,7 +7,7 @@
  * at the moment it happens. A phone cannot be given that - the key never leaves the desktop's
  * wallet - so what it gets is a proof of which wallet it belongs to, which is enough for
  * personalised reads and nothing more. Writing still asks for a wallet on the phone. A device
- * token that leaked would show somebody a watchlist, not let them act as its owner.
+ * token that leaked would show somebody a wallet's holdings, not let them act as its owner.
  *
  * (The QR used to carry a second code for the in-site Trenches app. That app moved to
  * trenchscanner.app, which this site has no session for, so the code now pairs HolDEX only.)
@@ -93,7 +93,7 @@ const deviceLink = {
   /**
    * Mint this site's half, and get back the phones already paired in the same response.
    *
-   * Authorised by a wallet signature - the same mechanism that authorises a watchlist write -
+   * Authorised by a wallet signature - the same mechanism that authorises a sentiment vote -
    * because there is no session here to authorise it with. Signatures are single-use server-side,
    * which is why the device list comes back from THIS call rather than from a second signed one:
    * two prompts to render one screen trains people to click Approve without reading.

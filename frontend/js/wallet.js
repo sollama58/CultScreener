@@ -387,7 +387,7 @@ const wallet = {
     }
 
     // Otherwise show selector, and answer once the user has picked a wallet or closed it:
-    // callers such as watchlist.add carry on after a connect made from the modal
+    // callers such as sentiment.castVote carry on after a connect made from the modal
     return this.showWalletSelector();
   },
 
@@ -502,58 +502,74 @@ const wallet = {
     }
   },
 
-  // Update UI elements
+  // Update UI elements.
+  //
+  // 2026-12-11: the header Connect Wallet button was removed. The wallet now shows only where a
+  // tool needs one (the Analyze and Holder Behavior burn gates, API keys, Connect Phone) as a
+  // small chip: any element marked data-wallet-chip is rendered here. data-wallet-chip="connected"
+  // hides itself while no wallet is connected, for places that already show their own
+  // Connect Wallet call to action. Markup a tool inserts later calls wallet.renderChips(root).
   updateUI() {
-    // Header connect button
-    const connectBtn = document.getElementById('connect-wallet');
-    if (connectBtn) {
-      if (this.connected) {
-        connectBtn.innerHTML = '';
+    this.renderChips(document);
+  },
 
-        const walletConfig = this.getWalletById(this.providerName);
-        if (walletConfig) {
-          const icon = document.createElement('img');
-          icon.src = walletConfig.icon;
-          icon.alt = walletConfig.name;
-          icon.className = 'wallet-btn-icon';
-          connectBtn.appendChild(icon);
-        }
+  renderChips(root = document) {
+    if (!root || !root.querySelectorAll) return;
+    root.querySelectorAll('[data-wallet-chip]').forEach(el => this.renderChip(el));
+  },
 
-        const addressSpan = document.createElement('span');
-        addressSpan.textContent = utils.truncateAddress(this.address);
-        connectBtn.appendChild(addressSpan);
+  renderChip(el) {
+    const connected = this.connected && this.address;
+    const linked = !connected && this.linked && this.linkedAddress;
+    const addr = connected ? this.address : linked ? this.linkedAddress : null;
+    el.classList.add('wallet-chip');
+    el.classList.toggle('on', !!addr);
+    el.classList.toggle('linked', !!linked);
+    if (el.tagName === 'BUTTON') el.type = 'button';
+    el.hidden = !addr && el.dataset.walletChip === 'connected';
+    el.textContent = '';
 
-        connectBtn.classList.add('connected');
-        connectBtn.onclick = () => this.showWalletMenu();
-      } else if (this.linked && this.linkedAddress) {
-        // Linked, not connected. Shown as the wallet it belongs to - because that is what the
-        // views on screen are keyed to - with a phone glyph so the difference is legible, and a
-        // menu that says plainly what this device can and cannot do.
-        connectBtn.innerHTML = '';
-        const icon = document.createElement('span');
-        icon.className = 'wallet-btn-icon';
-        icon.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="2" width="12" height="20" rx="2"/><line x1="11" y1="18" x2="13" y2="18"/></svg>';
-        connectBtn.appendChild(icon);
-
-        const addressSpan = document.createElement('span');
-        addressSpan.textContent = utils.truncateAddress(this.linkedAddress);
-        connectBtn.appendChild(addressSpan);
-
-        connectBtn.classList.add('connected');
-        connectBtn.onclick = () => this.showLinkedMenu();
-      } else {
-        connectBtn.innerHTML = `
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <rect x="2" y="5" width="20" height="14" rx="2"/>
-            <path d="M16 14a2 2 0 100-4 2 2 0 000 4z"/>
-          </svg>
-          Connect Wallet
-        `;
-        connectBtn.classList.remove('connected');
-        connectBtn.onclick = () => this.connect();
-      }
+    if (!addr) {
+      el.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M16 14a2 2 0 100-4 2 2 0 000 4z"/></svg><span>Connect wallet</span>';
+      el.title = 'Connect a Solana wallet';
+      el.setAttribute('aria-label', 'Connect wallet');
+      el.onclick = () => this.connect();
+      return;
     }
 
+    // A linked phone shows a phone glyph so it is clear this device holds no wallet of its own.
+    const mark = document.createElement('span');
+    mark.className = 'wallet-chip-mark';
+    mark.setAttribute('aria-hidden', 'true');
+    if (linked) {
+      mark.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="2" width="12" height="20" rx="2"/><line x1="11" y1="18" x2="13" y2="18"/></svg>';
+    } else {
+      const cfg = this.getWalletById(this.providerName);
+      if (cfg && cfg.icon) {
+        const icon = document.createElement('img');
+        icon.src = cfg.icon;
+        icon.alt = '';
+        mark.appendChild(icon);
+      } else {
+        mark.classList.add('dot');
+      }
+    }
+    el.appendChild(mark);
+
+    const text = document.createElement('span');
+    text.className = 'wallet-chip-addr';
+    text.textContent = utils.truncateAddress(addr);
+    el.appendChild(text);
+
+    const caret = document.createElement('span');
+    caret.className = 'wallet-chip-caret';
+    caret.setAttribute('aria-hidden', 'true');
+    caret.innerHTML = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>';
+    el.appendChild(caret);
+
+    el.title = linked ? 'Linked from another device' : 'Wallet: copy, switch or disconnect';
+    el.setAttribute('aria-label', `Wallet ${utils.truncateAddress(addr)}${linked ? ', linked' : ''}. Open wallet menu`);
+    el.onclick = () => (linked ? this.showLinkedMenu() : this.showWalletMenu());
   },
 
   // Show wallet menu (connected state)
@@ -741,7 +757,7 @@ const wallet = {
 
     const note = document.createElement('p');
     note.style.cssText = 'font-size:0.78rem;line-height:1.6;color:var(--text-muted);margin:0;';
-    note.textContent = 'This phone can see everything tied to this wallet. To trade, vote or edit your watchlist here, connect a wallet on this device.';
+    note.textContent = 'This phone can see everything tied to this wallet. To trade, vote or unlock a paid tool here, connect a wallet on this device.';
     content.appendChild(note);
 
     const actions = document.createElement('div');
@@ -767,7 +783,7 @@ const wallet = {
       this.linkedAddress = null;
       menu.remove();
       this.updateUI();
-      // Views showing the linked wallet's data (home Watchlist tier, community 'My watchlist')
+      // Views showing the linked wallet's data (holdings, paid-tool access)
       // drop it on walletDisconnected, exactly as for a wallet that disconnects
       window.dispatchEvent(new CustomEvent('walletDisconnected', { detail: { unlinked: true } }));
       toast.info('This phone is no longer linked');
@@ -1030,8 +1046,8 @@ const wallet = {
         this.providerName = walletId;
         this.updateUI();
         // Persist and announce, exactly as connectToWallet does. Without both, this tab's header
-        // showed the wallet connected while every walletConnected listener (the watchlist, the
-        // community page) still thought there was none, and only a manual reload could
+        // showed the wallet connected while every walletConnected listener (votes, the paid tools)
+        // still thought there was none, and only a manual reload could
         // reconcile them.
         this.saveConnection();
         window.dispatchEvent(new CustomEvent('walletConnected', {
@@ -1198,11 +1214,8 @@ const wallet = {
     // Initialize cross-tab sync
     this.initBroadcastChannel();
 
-    // Set up connect button
-    const connectBtn = document.getElementById('connect-wallet');
-    if (connectBtn) {
-      connectBtn.onclick = () => this.connect();
-    }
+    // Wallet chips in the page's markup (see updateUI) start in their disconnected state
+    this.renderChips(document);
 
     // Set up secondary connect buttons (submit page)
     const connectBtnMain = document.getElementById('connect-wallet-main');
@@ -1477,20 +1490,6 @@ const wallet = {
 
       .btn-danger:hover {
         background: rgba(239, 68, 68, 0.2);
-      }
-
-      /* Connected button styling */
-      #connect-wallet.connected {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-        background: var(--bg-tertiary);
-        border-color: var(--border-color);
-      }
-
-      #connect-wallet.connected:hover {
-        background: var(--bg-secondary);
-        border-color: var(--accent-primary);
       }
 
       /* Responsive */

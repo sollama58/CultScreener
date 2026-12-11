@@ -115,7 +115,12 @@
 // v103: one Share image for every board ranking, the Top 10 by whatever the board is ranked by -
 // new js/boardShot.js replaces js/performance.js, js/versus.js and js/versusShot.js; homeBoard.js v2,
 // home.css v10.
-const CACHE_VERSION = 'holdex-v103';
+// v104: Watchlist removed (no more js/watchlist.js, js/communityPage.js, community.html); the
+// header Connect Wallet button is gone, the wallet shows as a chip only where a tool needs one;
+// pixel face is Pixelify Sans - styles.css v31, token.css v12, api.js v24, wallet.js v8,
+// tokenDetail.js v44, homeBoard.js v3, boardShot.js v2, cultify.js v26, holderBehavior.js v16,
+// apiKeys.js v7, connectPhone.js v5, config.js v6, linkPage.js v5, admin.js v26.
+const CACHE_VERSION = 'holdex-v104';
 // v86: token page keeps '--' for market data a price-only retry can't fill, and Circulating
 // subtracts locked and burn-wallet supply - tokenDetail.js v36.
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
@@ -126,25 +131,24 @@ const API_CACHE = `${CACHE_VERSION}-api`;
 // HTML files are intentionally omitted here — they use network-first so users
 // always get fresh markup (which references versioned ?v=N asset URLs).
 const APP_SHELL = [
-  '/css/styles.css?v=30',
+  '/css/styles.css?v=31',
   '/css/home.css?v=10',
-  '/css/token.css?v=11',
-  '/js/config.js?v=5',
-  '/js/api.js?v=23',
+  '/css/token.css?v=12',
+  '/js/config.js?v=6',
+  '/js/api.js?v=24',
   '/js/deviceLink.js?v=4',
-  '/js/wallet.js?v=7',
+  '/js/wallet.js?v=8',
   '/js/tokenTable.js?v=10',
-  '/js/homeBoard.js?v=2',
-  '/js/boardShot.js?v=1',
+  '/js/homeBoard.js?v=3',
+  '/js/boardShot.js?v=2',
   '/js/kotpShot.js?v=3',
   '/js/kotp.js?v=9',
-  '/js/tokenDetail.js?v=43',
+  '/js/tokenDetail.js?v=44',
   '/js/chartDrawings.js?v=1',
   '/js/chartShot.js?v=6',
   '/js/tokenChart.js?v=12',
   '/js/holderChart.js?v=8',
-  '/js/watchlist.js?v=5',
-  '/js/holderBehavior.js?v=15',
+  '/js/holderBehavior.js?v=16',
   '/js/announcements.js?v=2',
   '/js/pwa.js?v=3',
   '/icons/icon.svg',
@@ -191,11 +195,10 @@ const NO_STORE_API_PATTERNS = [
   /^\/api\/image-proxy/,
 ];
 
-// API reads keyed by a wallet (watchlist, votes, holdings, paid-utility access, API keys).
+// API reads keyed by a wallet (votes, holdings, paid-utility access, API keys).
 // API_PATTERNS matches /api/ on any origin, so without this they were written to Cache Storage
 // and left on disk of a shared machine after the wallet disconnected. Passed through, never stored.
 const PER_WALLET_API_PATTERNS = [
-  /^\/api\/watchlist(\/|$)/,
   /^\/api\/sentiment\//,
   /^\/api\/utilities\//,
   /^\/api\/tokens\/[^/]+\/holder\//,
@@ -498,7 +501,7 @@ async function trimCache(cacheName, maxEntries) {
 }
 
 // ─── Background Sync (future) ────────────────────────────
-// Placeholder for background sync support when watchlist changes are made offline
+// Lets a page tell a waiting worker to take over now.
 self.addEventListener('message', (event) => {
   if (event.data === 'skipWaiting') {
     self.skipWaiting();

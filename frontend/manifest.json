@@ -64,12 +64,6 @@
       "icons": [{ "src": "/icons/icon.svg", "sizes": "any" }]
     },
     {
-      "name": "Watchlist",
-      "short_name": "Watchlist",
-      "url": "/community.html",
-      "icons": [{ "src": "/icons/icon.svg", "sizes": "any" }]
-    },
-    {
       "name": "About",
       "short_name": "About",
       "url": "/about.html",

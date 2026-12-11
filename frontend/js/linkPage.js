@@ -102,7 +102,7 @@
     try {
       wallet = await deviceLink.redeemSiteCode(siteToken);
       siteOk = true;
-      addResult('HolDEX', 'Connected. Your watchlist and holdings are here.', true);
+      addResult('HolDEX', 'Connected. Your holdings and paid tools are here.', true);
     } catch (err) {
       // Only a 400 means the code itself is spent or expired. A network error, rate limit or
       // server error leaves it unspent, so the page must not say it was used.
