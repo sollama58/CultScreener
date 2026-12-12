@@ -287,6 +287,14 @@ const holderChart = (() => {
       console.warn('[HolderChart]', err);
       if (!st.data) {
         renderTop();
+        // One automatic retry: a cold API or a single failed request otherwise left the
+        // panel empty until the page was reloaded
+        if (!me.retried) {
+          me.retried = true;
+          setMsg('Holder history is taking longer than usual. Retrying…');
+          setTimeout(() => { if (st === me && !me.data) show(me.range); }, 8000);
+          return;
+        }
         setMsg('Holder history is unavailable right now.');
       } else if (me.dataRange && me.dataRange !== range) {
         // The chart still shows the previous range: point the buttons (and the saved
