@@ -46,8 +46,13 @@ const tokenDetail = {
       await this.loadToken();
       this.hideLoading();
 
-      // Yield to the browser so it can reflow the just-shown #token-content.
-      await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+      // Yield to the browser so it can reflow the just-shown #token-content. Animation
+      // frames never fire in a background tab (a token opened with a middle-click from
+      // the screener), so a timeout stands in and the holder data still loads there.
+      await new Promise(r => {
+        const t = setTimeout(r, 100);
+        requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(t); r(); }));
+      });
 
       this.lastPriceUpdate = Date.now();
       this.updateFreshnessDisplay();
@@ -67,7 +72,7 @@ const tokenDetail = {
       // If GeckoTerminal was rate-limited on load, auto-retry market data after 15s
       // so price/mcap/volume fill in without requiring a manual refresh.
       if (this.token.geckoPartial) {
-        setTimeout(() => this._retryGeckoData(), 15_000);
+        this._geckoRetryTimer = setTimeout(() => { this._geckoRetryTimer = null; this._retryGeckoData(); }, 15_000);
       }
 
       // Kick off holder analytics (fire-and-forget). this.token is now populated
@@ -193,11 +198,7 @@ const tokenDetail = {
       this._renderHoldersTable(this._holdersData, limit);
       // Re-apply hold time data to newly rendered rows
       this._applyHoldTimesToDOM();
-      if (holdersExpandBtn) {
-        holdersExpandBtn.innerHTML = this._holdersExpanded
-          ? 'Show top 10 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>'
-          : `Show all ${total} <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>`;
-      }
+      this._updateExpandButton();
     };
     bindHandler(holdersExpandBtn, 'click', holdersExpandHandler);
 
@@ -599,7 +600,11 @@ const tokenDetail = {
     setStat('stat-volume', partial ? '--' : utils.formatNumber(token.volume24h));
     setStat('stat-liquidity', partial ? '--' : utils.formatNumber(token.liquidity));
 
-    const holdersCount = (typeof token.holders === 'number' && token.holders > 0) ? token.holders : null;
+    // The holders endpoint's count wins once it has answered (_setHolderCount): this
+    // runs again when market data is retried, and used to write the token response's
+    // older count, or '--' when it had none, over the live one.
+    const holdersCount = this._liveHolderCount
+      || ((typeof token.holders === 'number' && token.holders > 0) ? token.holders : null);
     setStat('stat-holders', holdersCount ? holdersCount.toLocaleString() : '--');
     const holdersTotalEl = document.getElementById('holders-total-count');
     if (holdersTotalEl) holdersTotalEl.textContent = holdersCount ? holdersCount.toLocaleString() : '--';
@@ -779,6 +784,11 @@ const tokenDetail = {
   async loadHolderAnalytics(fresh = false) {
     const section = document.getElementById('holders-section');
     const refreshBtn = document.getElementById('holders-refresh');
+    const mintAtStart = this.mint;
+
+    // A manual refresh (or a fresh load) starts the automatic retry budget over
+    if (this._holdersRetryTimer) { clearTimeout(this._holdersRetryTimer); this._holdersRetryTimer = null; }
+    if (fresh) this._holdersRetryAttempt = 0;
 
     if (fresh) {
       apiCache.clearPattern(`tokens:holders:${this.mint}`);
@@ -806,7 +816,8 @@ const tokenDetail = {
       // Sending ?fresh=true would bypass the backend Redis cache and re-run the full
       // RPC pipeline, discarding the already-computed worker-enriched result.
       const data = await api.tokens.getHolders(this.mint);
-      if (!data) return;
+      if (this.mint !== mintAtStart) return;
+      if (!data) throw new Error('Empty holder response');
 
       // Show the section — even on RPC errors we display a message
       if (section) section.style.display = '';
@@ -817,152 +828,39 @@ const tokenDetail = {
         tickerEl.textContent = '$' + (this.token.symbol || '').toUpperCase();
       }
 
-      // Handle RPC unavailable — show section with retry message
-      if (data.error === 'rpc_unavailable' || !data.holders || data.holders.length === 0) {
+      // RPC unavailable: retried automatically below, like a failed request
+      if (data.error === 'rpc_unavailable') {
+        apiCache.clearPattern(`tokens:holders:${this.mint}`);
+        throw new Error('rpc_unavailable');
+      }
+      if (!data.holders || data.holders.length === 0) {
         const tbody = document.getElementById('holders-tbody');
-        if (tbody) {
-          tbody.innerHTML = data.error === 'rpc_unavailable'
-            ? '<tr><td colspan="6" class="holders-empty">Holder data temporarily unavailable. Click refresh to retry.</td></tr>'
-            : '<tr><td colspan="6" class="holders-empty">No holder data available for this token.</td></tr>';
-        }
-        // Don't cache RPC failures in frontend
-        if (data.error === 'rpc_unavailable') {
-          apiCache.clearPattern(`tokens:holders:${this.mint}`);
-        }
-        // Show diamond hands as unavailable
+        if (tbody) tbody.innerHTML = '<tr><td colspan="6" class="holders-empty">No holder data available for this token.</td></tr>';
+        this._settlePendingHolderMetrics();
         this._showDiamondHandsUnavailable();
         return;
       }
+      this._holdersRetryAttempt = 0;
 
       // Update "last updated" timestamp (use backend fetchedAt so it reflects real data age)
-      const updatedEl = document.getElementById('holders-updated');
-      if (updatedEl) {
-        this._holdersUpdatedAt = data.fetchedAt || Date.now();
-        const ageSec = Math.floor((Date.now() - this._holdersUpdatedAt) / 1000);
-        if (ageSec < 10) updatedEl.textContent = 'Updated just now';
-        else if (ageSec < 60) updatedEl.textContent = `Updated ${ageSec}s ago`;
-        else if (ageSec < 3600) updatedEl.textContent = `Updated ${Math.floor(ageSec / 60)}m ago`;
-        else updatedEl.textContent = `Updated ${Math.floor(ageSec / 3600)}h ago`;
-        this._startHoldersTimestampTimer();
-      }
+      this._setHoldersUpdatedAt(data.fetchedAt);
 
-      // Render concentration metrics
-      const { metrics, holders } = data;
-      if (metrics) {
-        const t5 = document.getElementById('holders-top5');
-        const t10 = document.getElementById('holders-top10');
-        const t20 = document.getElementById('holders-top20');
-        const avgHoldTimeEl = document.getElementById('holders-avg-hold-time');
-        const tokenAgeEl = document.getElementById('holders-token-age');
-        // Percentages may be null in fast path until worker enriches with LP exclusion
-        if (t5 && metrics.top5Pct != null) t5.textContent = metrics.top5Pct.toFixed(1) + '%';
-        if (t10 && metrics.top10Pct != null) t10.textContent = metrics.top10Pct.toFixed(1) + '%';
-        if (t20 && metrics.top20Pct != null) t20.textContent = metrics.top20Pct.toFixed(1) + '%';
+      // Concentration, holder count, token age, locked and burnt boxes
+      this._renderHolderMetrics(data);
 
-        // If metrics are still pending (fast-path), show loading state and poll for worker result
-        if (metrics.top5Pct == null) {
-          if (t5) t5.textContent = '...';
-          if (t10) t10.textContent = '...';
-          if (t20) t20.textContent = '...';
-          this._pollForFullMetrics();
-        }
-        // Avg Hold Time metric is populated by _updateAvgHoldTimeMetric after hold times load
-        if (avgHoldTimeEl) avgHoldTimeEl.textContent = '...';
-        if (tokenAgeEl) {
-          tokenAgeEl.textContent = this.token?.pairCreatedAt
-            ? utils.formatAge(this.token.pairCreatedAt)
-            : 'N/A';
-        }
-
-        // Update holder count in BOTH boxes (always overwrite with fresh data from holders endpoint)
-        if (metrics.holderCount && metrics.holderCount > 0) {
-          const count = metrics.holderCount.toLocaleString();
-          const holdersStatEl = document.getElementById('stat-holders');
-          if (holdersStatEl) holdersStatEl.textContent = count;
-          const holdersTotalEl = document.getElementById('holders-total-count');
-          if (holdersTotalEl) holdersTotalEl.textContent = count;
-        }
-
-        // Color-code percentage metrics (green = distributed, red = concentrated)
-        [t5, t10, t20].forEach(el => {
-          if (!el) return;
-          el.classList.remove('concentration-low', 'concentration-medium', 'concentration-high');
-          const val = parseFloat(el.textContent);
-          if (isNaN(val)) return;
-          if (val > 80) el.classList.add('concentration-high');
-          else if (val > 50) el.classList.add('concentration-medium');
-          else el.classList.add('concentration-low');
-        });
-      }
-
-      // Render locked & burnt supply info (inside the metrics grid)
-      if (!data.supply) {
-        // Fast-path response: supply data not yet enriched by worker — show loading state
-        const lockedEl = document.getElementById('holders-locked');
-        const burntEl = document.getElementById('holders-burnt');
-        if (lockedEl) lockedEl.textContent = '...';
-        if (burntEl) burntEl.textContent = '...';
-        // Poll for the worker result (the poll finishes when supply arrives). Already
-        // started above when metrics are pending; metrics can also be null here.
-        if (!(metrics && metrics.top5Pct == null)) this._pollForFullMetrics();
-      } else {
-        this._updateCirculating(data.supply);
-        const fmtAmount = (v) => v >= 1e9 ? (v / 1e9).toFixed(2) + 'B'
-          : v >= 1e6 ? (v / 1e6).toFixed(2) + 'M'
-          : v >= 1e3 ? (v / 1e3).toFixed(2) + 'K'
-          : v.toFixed(2);
-
-        const lockedEl = document.getElementById('holders-locked');
-        if (lockedEl) {
-          const lk = data.supply.locked;
-          if (lk > 0) {
-            lockedEl.textContent = fmtAmount(lk) + ' (' + data.supply.lockedPct.toFixed(1) + '%)';
-            lockedEl.className = 'holder-metric-value concentration-low';
-          } else {
-            lockedEl.textContent = 'None';
-            lockedEl.className = 'holder-metric-value';
-          }
-        }
-
-        const burntEl = document.getElementById('holders-burnt');
-        if (burntEl) {
-          const bt = data.supply.burnt;
-          if (bt > 0) {
-            let tooltip = '';
-            if (data.supply.splBurnt > 0 && data.supply.deadWalletBurnt > 0) {
-              tooltip = `SPL Burn: ${fmtAmount(data.supply.splBurnt)} · Dead Wallets: ${fmtAmount(data.supply.deadWalletBurnt)}`;
-            } else if (data.supply.splBurnt > 0) {
-              tooltip = 'Burned via SPL burn instruction';
-            } else {
-              tooltip = 'Sent to dead/burn wallet addresses';
-            }
-            burntEl.textContent = fmtAmount(bt) + ' (' + data.supply.burntPct.toFixed(1) + '%)';
-            burntEl.className = 'holder-metric-value burnt-highlight';
-            burntEl.title = tooltip;
-          } else if (data.supply.isPumpFun) {
-            burntEl.textContent = 'None';
-            burntEl.className = 'holder-metric-value';
-            burntEl.title = '';
-          } else {
-            burntEl.textContent = 'N/A';
-            burntEl.className = 'holder-metric-value holder-metric-na';
-            burntEl.title = 'Burn detection only available for Pump.fun tokens';
-          }
-        }
-      }
+      // Fast-path response: LP/burn flags, percentages and supply come from the worker.
+      // The worker always sets supply when it completes (metrics can stay null for a
+      // token whose top holders are all LP programs), so supply is what the poll waits on.
+      if (data.supply == null) this._pollForFullMetrics();
 
       // Render table
+      const holders = data.holders;
       this._holdersData = holders; // Store for expand/collapse
       const tbody = document.getElementById('holders-tbody');
       if (tbody) {
         this._holdersExpanded = false;
         this._renderHoldersTable(holders, 10);
-        // Show expand button if more than 10 holders
-        const expandBtn = document.getElementById('holders-expand');
-        if (expandBtn && holders.length > 10) {
-          expandBtn.style.display = '';
-          expandBtn.innerHTML = `Show all ${holders.length} <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>`;
-        }
+        this._updateExpandButton();
       }
 
       // Enable share button now that holder data is rendered
@@ -974,22 +872,184 @@ const tokenDetail = {
       this._loadHoldTimes();
       if (holders.length > 0) this._loadDiamondHands();
     } catch (error) {
+      if (this.mint !== mintAtStart) return;
       console.warn('[TokenDetail] Holder analytics failed:', error.message);
-      // 503 rpc_unavailable, timeouts and other errors land here (api.request throws on
-      // non-2xx) — replace the skeleton rows and shimmer with a retry message
       if (section) section.style.display = '';
+      // A failed first load (a 503 rpc_unavailable, a timeout, a cold API) used to stop
+      // here with "Click refresh to retry", and the boxes stayed empty until the user did.
+      // Retry on our own a few times first, the way the refresh button would.
+      const RETRY_DELAYS = [4000, 10000, 20000, 40000];
+      const attempt = this._holdersRetryAttempt || 0;
       const tbody = document.getElementById('holders-tbody');
-      if (tbody) {
+      if (attempt < RETRY_DELAYS.length) {
+        this._holdersRetryAttempt = attempt + 1;
+        if (tbody && !this._holdersData) {
+          tbody.innerHTML = '<tr><td colspan="6" class="holders-empty">Holder data is taking longer than usual. Retrying…</td></tr>';
+        }
+        this._holdersRetryTimer = setTimeout(() => {
+          this._holdersRetryTimer = null;
+          if (this.mint === mintAtStart) this.loadHolderAnalytics().catch(() => {});
+        }, RETRY_DELAYS[attempt]);
+        return;
+      }
+      // Out of automatic retries: replace the skeleton rows and shimmer with a retry message
+      if (tbody && !this._holdersData) {
         tbody.innerHTML = '<tr><td colspan="6" class="holders-empty">Holder data temporarily unavailable. Click refresh to retry.</td></tr>';
       }
-      const avgHoldTimeEl = document.getElementById('holders-avg-hold-time');
-      if (avgHoldTimeEl && avgHoldTimeEl.textContent === '...') avgHoldTimeEl.textContent = '--';
-      this._showDiamondHandsUnavailable();
+      this._settlePendingHolderMetrics();
+      if (!this._diamondHandsData) this._showDiamondHandsUnavailable();
     } finally {
-      if (refreshBtn) refreshBtn.classList.remove('spinning');
+      if (refreshBtn && !this._holdersRetryTimer) refreshBtn.classList.remove('spinning');
     }
   },
 
+  _setHoldersUpdatedAt(fetchedAt) {
+    const updatedEl = document.getElementById('holders-updated');
+    if (!updatedEl) return;
+    this._holdersUpdatedAt = fetchedAt || Date.now();
+    this._renderHoldersUpdatedAt();
+    this._startHoldersTimestampTimer();
+  },
+
+  _renderHoldersUpdatedAt() {
+    const el = document.getElementById('holders-updated');
+    if (!el || !this._holdersUpdatedAt) return;
+    const sec = Math.max(0, Math.floor((Date.now() - this._holdersUpdatedAt) / 1000));
+    if (sec < 10) el.textContent = 'Updated just now';
+    else if (sec < 60) el.textContent = `Updated ${sec}s ago`;
+    else if (sec < 3600) el.textContent = `Updated ${Math.floor(sec / 60)}m ago`;
+    else el.textContent = `Updated ${Math.floor(sec / 3600)}h ago`;
+  },
+
+  _updateExpandButton() {
+    const expandBtn = document.getElementById('holders-expand');
+    const holders = this._holdersData || [];
+    if (!expandBtn) return;
+    if (holders.length <= 10) { expandBtn.style.display = 'none'; return; }
+    expandBtn.style.display = '';
+    expandBtn.innerHTML = this._holdersExpanded
+      ? 'Show top 10 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>'
+      : `Show all ${holders.length} <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>`;
+  },
+
+  // Holder count shown in the KPI strip and the conviction box. The holders endpoint's
+  // count is newer than the token response's, so once it has answered renderToken()
+  // (which runs again when market data is retried) keeps it instead of writing the
+  // token response's count, or '--', over it.
+  _setHolderCount(count) {
+    if (!(count > 0)) return;
+    this._liveHolderCount = count;
+    const text = count.toLocaleString();
+    const statEl = document.getElementById('stat-holders');
+    if (statEl) { statEl.textContent = text; statEl.classList.remove('stat-placeholder'); }
+    const boxEl = document.getElementById('holders-total-count');
+    if (boxEl) boxEl.textContent = text;
+  },
+
+  // The eight holder boxes, from one holders response (fast-path or worker-enriched).
+  // Fast-path responses carry null percentages and no supply; those boxes show '...'
+  // until _pollForFullMetrics brings the worker result.
+  _renderHolderMetrics(data) {
+    const { metrics, supply } = data;
+    const t5 = document.getElementById('holders-top5');
+    const t10 = document.getElementById('holders-top10');
+    const t20 = document.getElementById('holders-top20');
+    const enriched = supply != null;
+
+    if (metrics && metrics.top5Pct != null) {
+      if (t5) t5.textContent = metrics.top5Pct.toFixed(1) + '%';
+      if (t10 && metrics.top10Pct != null) t10.textContent = metrics.top10Pct.toFixed(1) + '%';
+      if (t20 && metrics.top20Pct != null) t20.textContent = metrics.top20Pct.toFixed(1) + '%';
+    } else {
+      // Pending (fast path), or no concentration at all (every top holder is an LP)
+      [t5, t10, t20].forEach(el => { if (el) el.textContent = enriched ? '--' : '...'; });
+    }
+    // Color-code percentage metrics (green = distributed, red = concentrated)
+    [t5, t10, t20].forEach(el => {
+      if (!el) return;
+      el.classList.remove('concentration-low', 'concentration-medium', 'concentration-high');
+      const val = parseFloat(el.textContent);
+      if (isNaN(val)) return;
+      if (val > 80) el.classList.add('concentration-high');
+      else if (val > 50) el.classList.add('concentration-medium');
+      else el.classList.add('concentration-low');
+    });
+
+    if (metrics) this._setHolderCount(metrics.holderCount);
+
+    const tokenAgeEl = document.getElementById('holders-token-age');
+    if (tokenAgeEl) {
+      tokenAgeEl.textContent = this.token?.pairCreatedAt ? utils.formatAge(this.token.pairCreatedAt) : 'N/A';
+    }
+    // Avg hold time is filled by _updateAvgHoldTimeMetric once hold times load
+    const avgEl = document.getElementById('holders-avg-hold-time');
+    if (avgEl && !this._holdTimesData && !this._holdTimesLoaded) avgEl.textContent = '...';
+
+    const lockedEl = document.getElementById('holders-locked');
+    const burntEl = document.getElementById('holders-burnt');
+    if (!enriched) {
+      if (lockedEl) lockedEl.textContent = '...';
+      if (burntEl) burntEl.textContent = '...';
+      return;
+    }
+
+    this._updateCirculating(supply);
+    const fmtAmount = (v) => v >= 1e9 ? (v / 1e9).toFixed(2) + 'B'
+      : v >= 1e6 ? (v / 1e6).toFixed(2) + 'M'
+      : v >= 1e3 ? (v / 1e3).toFixed(2) + 'K'
+      : v.toFixed(2);
+
+    if (lockedEl) {
+      const lk = supply.locked;
+      if (lk > 0) {
+        lockedEl.textContent = fmtAmount(lk) + ' (' + supply.lockedPct.toFixed(1) + '%)';
+        lockedEl.className = 'holder-metric-value concentration-low';
+        lockedEl.title = 'Locked in Streamflow contracts';
+      } else if (supply.lockedUnknown) {
+        // The Streamflow read failed: 0 here is a guess, not "nothing locked"
+        lockedEl.textContent = '--';
+        lockedEl.className = 'holder-metric-value holder-metric-na';
+        lockedEl.title = 'Lock check unavailable right now';
+      } else {
+        lockedEl.textContent = 'None';
+        lockedEl.className = 'holder-metric-value';
+        lockedEl.title = '';
+      }
+    }
+
+    if (burntEl) {
+      const bt = supply.burnt;
+      if (bt > 0) {
+        let tooltip = '';
+        if (supply.splBurnt > 0 && supply.deadWalletBurnt > 0) {
+          tooltip = `SPL Burn: ${fmtAmount(supply.splBurnt)} · Dead Wallets: ${fmtAmount(supply.deadWalletBurnt)}`;
+        } else if (supply.splBurnt > 0) {
+          tooltip = 'Burned via SPL burn instruction';
+        } else {
+          tooltip = 'Sent to dead/burn wallet addresses';
+        }
+        burntEl.textContent = fmtAmount(bt) + ' (' + supply.burntPct.toFixed(1) + '%)';
+        burntEl.className = 'holder-metric-value burnt-highlight';
+        burntEl.title = tooltip;
+      } else if (supply.isPumpFun) {
+        burntEl.textContent = 'None';
+        burntEl.className = 'holder-metric-value';
+        burntEl.title = '';
+      } else {
+        burntEl.textContent = 'N/A';
+        burntEl.className = 'holder-metric-value holder-metric-na';
+        burntEl.title = 'Burn detection only available for Pump.fun tokens';
+      }
+    }
+  },
+
+  // Loading gave up: any box still showing '...' shows '--' instead
+  _settlePendingHolderMetrics() {
+    ['holders-top5', 'holders-top10', 'holders-top20', 'holders-locked', 'holders-burnt', 'holders-avg-hold-time'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el && el.textContent === '...') el.textContent = '--';
+    });
+  },
   // Holder poll loops (full metrics, hold times, diamond hands) do not run while the
   // tab is hidden. A poll that comes due while hidden is parked here, keyed by its
   // timer, and runs as soon as the tab is visible again. Returns true when parked.
@@ -1014,11 +1074,12 @@ const tokenDetail = {
 
   // Poll for full holder analytics once the fast-path returns null metrics.
   // The compute-holder-analytics worker enriches metrics (LP/burn exclusion) within
-  // ~5-30s of the first request. Polls every few seconds until metrics populate,
-  // then updates the concentration metric boxes and re-renders the holder table
-  // with real percentages and LP/burn flags.
+  // ~5-30s of the first request, but a busy queue or a failed job (retried by BullMQ,
+  // or queued again by the API once the 2-minute fast result expires) can take a few
+  // minutes. The poll used to stop after ~85s and leave '--' in the boxes until the
+  // user pressed refresh; it now covers ~5 minutes, slowing down as it goes.
   async _pollForFullMetrics(attempt = 0) {
-    const DELAYS = [4000, 6000, 8000, 10000, 12000, 15000, 15000, 15000]; // ~85s total
+    const DELAYS = [3000, 4000, 5000, 6000, 8000, 10000, 12000, 15000, 15000, 20000, 20000, 30000, 30000, 30000, 30000, 30000];
     if (this._deferPollWhileHidden('_metricsTimer', () => this._pollForFullMetrics(attempt))) return;
     if (attempt === 0) {
       if (this._metricsTimer) { clearTimeout(this._metricsTimer); this._metricsTimer = null; }
@@ -1026,6 +1087,13 @@ const tokenDetail = {
 
     // Capture mint at call time — discard stale responses if user navigated away
     const mintAtStart = this.mint;
+    const scheduleNext = () => {
+      if (attempt < DELAYS.length) {
+        this._metricsTimer = setTimeout(() => { this._metricsTimer = null; this._pollForFullMetrics(attempt + 1); }, DELAYS[attempt]);
+        return true;
+      }
+      return false;
+    };
 
     try {
       // Bypass frontend cache — we need the worker-enriched result, not the fast-path copy
@@ -1033,121 +1101,48 @@ const tokenDetail = {
       if (this.mint !== mintAtStart) return;
 
       // Keep polling while supply is null — the worker always sets supply when it completes.
-      // Checking supply (not metrics.top5Pct) is correct because metrics can be null for
-      // tokens where all top holders are LP programs (metrics=null but supply is still computed).
       if (!data || data.supply == null) {
-        if (attempt < DELAYS.length) {
-          this._metricsTimer = setTimeout(() => this._pollForFullMetrics(attempt + 1), DELAYS[attempt]);
-        } else {
-          // Give up — replace "..." with "--"
-          ['holders-top5', 'holders-top10', 'holders-top20', 'holders-locked', 'holders-burnt'].forEach(id => {
-            const el = document.getElementById(id);
-            if (el && el.textContent === '...') el.textContent = '--';
-          });
-        }
+        // A newer fast result can still carry a holder count the first one lacked
+        if (data?.metrics?.holderCount) this._setHolderCount(data.metrics.holderCount);
+        if (!scheduleNext()) this._settlePendingHolderMetrics();
         return;
       }
 
-      // Worker completed — update concentration metric cells (metrics may be null for all-LP tokens)
-      const { metrics, holders } = data;
-      const t5 = document.getElementById('holders-top5');
-      const t10 = document.getElementById('holders-top10');
-      const t20 = document.getElementById('holders-top20');
-      if (metrics) {
-        if (t5 && metrics.top5Pct != null) t5.textContent = metrics.top5Pct.toFixed(1) + '%';
-        if (t10 && metrics.top10Pct != null) t10.textContent = metrics.top10Pct.toFixed(1) + '%';
-        if (t20 && metrics.top20Pct != null) t20.textContent = metrics.top20Pct.toFixed(1) + '%';
-      } else {
-        // All top holders are LPs — no concentration data available
-        [t5, t10, t20].forEach(el => { if (el && el.textContent === '...') el.textContent = '--'; });
-      }
+      // Later readers of the cached response (the share image, a bfcache restore)
+      // get the enriched copy, not the fast-path one cached on first load
+      apiCache.set(`tokens:holders:${mintAtStart}`, data, apiCache.TTL.pools);
 
-      // Color-code concentration metrics
-      [t5, t10, t20].forEach(el => {
-        if (!el) return;
-        el.classList.remove('concentration-low', 'concentration-medium', 'concentration-high');
-        const val = parseFloat(el.textContent);
-        if (isNaN(val)) return;
-        if (val > 80) el.classList.add('concentration-high');
-        else if (val > 50) el.classList.add('concentration-medium');
-        else el.classList.add('concentration-low');
-      });
-
-      // Update locked & burnt supply
-      if (data.supply) {
-        this._updateCirculating(data.supply);
-        const fmtAmount = (v) => v >= 1e9 ? (v / 1e9).toFixed(2) + 'B'
-          : v >= 1e6 ? (v / 1e6).toFixed(2) + 'M'
-          : v >= 1e3 ? (v / 1e3).toFixed(2) + 'K'
-          : v.toFixed(2);
-        const lockedEl = document.getElementById('holders-locked');
-        if (lockedEl) {
-          const lk = data.supply.locked;
-          if (lk > 0) {
-            lockedEl.textContent = fmtAmount(lk) + ' (' + data.supply.lockedPct.toFixed(1) + '%)';
-            lockedEl.className = 'holder-metric-value concentration-low';
-          } else {
-            lockedEl.textContent = 'None';
-            lockedEl.className = 'holder-metric-value';
-          }
-        }
-        const burntEl = document.getElementById('holders-burnt');
-        if (burntEl) {
-          const bt = data.supply.burnt;
-          if (bt > 0) {
-            let tooltip = '';
-            if (data.supply.splBurnt > 0 && data.supply.deadWalletBurnt > 0) {
-              tooltip = `SPL Burn: ${fmtAmount(data.supply.splBurnt)} · Dead Wallets: ${fmtAmount(data.supply.deadWalletBurnt)}`;
-            } else if (data.supply.splBurnt > 0) {
-              tooltip = 'Burned via SPL burn instruction';
-            } else {
-              tooltip = 'Sent to dead/burn wallet addresses';
-            }
-            burntEl.textContent = fmtAmount(bt) + ' (' + data.supply.burntPct.toFixed(1) + '%)';
-            burntEl.className = 'holder-metric-value burnt-highlight';
-            burntEl.title = tooltip;
-          } else if (data.supply.isPumpFun) {
-            burntEl.textContent = 'None';
-            burntEl.className = 'holder-metric-value';
-            burntEl.title = '';
-          } else {
-            burntEl.textContent = 'N/A';
-            burntEl.className = 'holder-metric-value holder-metric-na';
-            burntEl.title = 'Burn detection only available for Pump.fun tokens';
-          }
-        }
-      }
-
-      if (metrics && metrics.holderCount > 0) {
-        const count = metrics.holderCount.toLocaleString();
-        const el1 = document.getElementById('stat-holders');
-        if (el1) el1.textContent = count;
-        const el2 = document.getElementById('holders-total-count');
-        if (el2) el2.textContent = count;
-      }
+      this._renderHolderMetrics(data);
+      this._setHoldersUpdatedAt(data.fetchedAt);
 
       // Re-render holder table with worker-enriched data (real %ages + LP/burn flags)
+      const holders = data.holders;
       if (holders && holders.length > 0) {
         this._holdersData = holders;
         this._renderHoldersTable(holders, this._holdersExpanded ? holders.length : 10);
+        this._updateExpandButton();
         // Re-apply any hold times that loaded while we were waiting for metrics
         this._applyHoldTimesToDOM();
-        // The first view of a token lists holders from RPC before any snapshot exists,
-        // and the hold-time poll gives up on them with nothing. Now that the snapshot's
-        // list is in, ask again.
-        const haveHoldTimes = this._tokenHoldTimesData && Object.keys(this._tokenHoldTimesData).length > 0;
-        if (this._holdTimesLoaded && !haveHoldTimes && !this._holdTimesTimer) this._loadHoldTimes(0);
+        // The enriched list can differ from the fast one (the first view of a token
+        // lists 20 holders from RPC; the snapshot's list is longer, and LP/burn wallets
+        // drop out). Hold times were asked for the old list, so wallets new to it showed
+        // '--' until a manual refresh. Ask again whenever a listed wallet has none.
+        const known = this._tokenHoldTimesData || {};
+        const missing = holders.some(h => !h.isLP && !h.isBurnt && !known[h.address]);
+        if (missing && this._holdTimesLoaded && !this._holdTimesTimer) {
+          this._holdTimesAutoRetried = false;
+          this._loadHoldTimes(0);
+          this._renderHoldersTable(holders, this._holdersExpanded ? holders.length : 10);
+          this._applyHoldTimesToDOM();
+        }
       }
 
       if (typeof config !== 'undefined' && config.app?.debug) console.log('[MetricsPoll] Full metrics received after', attempt + 1, 'poll(s)');
     } catch (err) {
       if (this.mint !== mintAtStart) return;
-      if (attempt < DELAYS.length) {
-        this._metricsTimer = setTimeout(() => this._pollForFullMetrics(attempt + 1), DELAYS[attempt]);
-      }
+      if (!scheduleNext()) this._settlePendingHolderMetrics();
     }
   },
-
   // Render holder table rows with given limit
   _renderHoldersTable(holders, limit) {
     const tbody = document.getElementById('holders-tbody');
@@ -1195,15 +1190,7 @@ const tokenDetail = {
   // Keep the "Updated X ago" text ticking
   _startHoldersTimestampTimer() {
     if (this._holdersTimestampInterval) clearInterval(this._holdersTimestampInterval);
-    this._holdersTimestampInterval = setInterval(() => {
-      const el = document.getElementById('holders-updated');
-      if (!el || !this._holdersUpdatedAt) return;
-      const sec = Math.floor((Date.now() - this._holdersUpdatedAt) / 1000);
-      if (sec < 10) el.textContent = 'Updated just now';
-      else if (sec < 60) el.textContent = `Updated ${sec}s ago`;
-      else if (sec < 3600) el.textContent = `Updated ${Math.floor(sec / 60)}m ago`;
-      else el.textContent = `Updated ${Math.floor(sec / 3600)}h ago`;
-    }, 10000);
+    this._holdersTimestampInterval = setInterval(() => this._renderHoldersUpdatedAt(), 10000);
   },
 
   // A wallet's hold time, with a "+" when the backend could only establish a floor
@@ -2180,6 +2167,12 @@ const tokenDetail = {
     // Clear polling timers
     if (this._holdTimesTimer) { clearTimeout(this._holdTimesTimer); this._holdTimesTimer = null; }
     if (this._diamondHandsTimer) { clearTimeout(this._diamondHandsTimer); this._diamondHandsTimer = null; }
+    // The metrics poll and the holders retry were left running, so a bfcache restore
+    // (which runs init() again) had two copies of each loop
+    if (this._metricsTimer) { clearTimeout(this._metricsTimer); this._metricsTimer = null; }
+    if (this._holdersRetryTimer) { clearTimeout(this._holdersRetryTimer); this._holdersRetryTimer = null; }
+    if (this._geckoRetryTimer) { clearTimeout(this._geckoRetryTimer); this._geckoRetryTimer = null; }
+    this._holdersRetryAttempt = 0;
     this._pausedPolls = {};
 
     // Remove window-level listeners to prevent accumulation on bfcache restore

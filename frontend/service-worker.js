@@ -120,7 +120,11 @@
 // pixel face is Pixelify Sans - styles.css v31, token.css v12, api.js v24, wallet.js v8,
 // tokenDetail.js v44, homeBoard.js v3, boardShot.js v2, cultify.js v26, holderBehavior.js v16,
 // apiKeys.js v7, connectPhone.js v5, config.js v6, linkPage.js v5, admin.js v26.
-const CACHE_VERSION = 'holdex-v104';
+// v105: token page holder boxes load without a manual refresh - the first holders request
+// retries on its own, the enriched-metrics poll covers ~5 minutes, a market-data retry no longer
+// blanks the holder count, hold times are asked again for wallets new to the enriched list, and
+// the holders chart retries once - tokenDetail.js v45, holderChart.js v9.
+const CACHE_VERSION = 'holdex-v105';
 // v86: token page keeps '--' for market data a price-only retry can't fill, and Circulating
 // subtracts locked and burn-wallet supply - tokenDetail.js v36.
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
@@ -143,11 +147,11 @@ const APP_SHELL = [
   '/js/boardShot.js?v=2',
   '/js/kotpShot.js?v=3',
   '/js/kotp.js?v=9',
-  '/js/tokenDetail.js?v=44',
+  '/js/tokenDetail.js?v=45',
   '/js/chartDrawings.js?v=1',
   '/js/chartShot.js?v=6',
   '/js/tokenChart.js?v=12',
-  '/js/holderChart.js?v=8',
+  '/js/holderChart.js?v=9',
   '/js/holderBehavior.js?v=16',
   '/js/announcements.js?v=2',
   '/js/pwa.js?v=3',
