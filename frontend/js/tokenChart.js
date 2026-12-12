@@ -101,6 +101,15 @@ const tokenChart = (() => {
     }
     return sign + a.toPrecision(4).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
   }
+  // Price-scale labels. Nothing charted here goes below zero, but the scale's bottom margin
+  // (room for the volume bars) runs past it on a chart that starts at a launch near zero,
+  // and the 1W chart labelled ticks -0.05 and float noise like 0.0₁₆1388 there.
+  function fmtAxisValue(v) {
+    if (v == null || !isFinite(v)) return '--';
+    if (v < 0) return '';
+    if (v < 1e-14) return '0';
+    return fmtValue(v);
+  }
   function fmtVolume(v) {
     if (v == null || !isFinite(v)) return '--';
     if (v >= 1e9) return `${(v / 1e9).toFixed(2)}B`;
@@ -392,7 +401,7 @@ const tokenChart = (() => {
       rightPriceScale: { borderColor: axis },
       timeScale: { borderColor: axis, timeVisible: true, secondsVisible: false, rightOffset: 4, tickMarkFormatter: fmtTick },
       crosshair: { mode: 0 },
-      localization: { priceFormatter: fmtValue, timeFormatter: fmtTimeFull }
+      localization: { priceFormatter: fmtAxisValue, timeFormatter: fmtTimeFull }
     });
     state.chart = chart;
     state.LWC = LWC;
@@ -522,7 +531,7 @@ const tokenChart = (() => {
 
     const up = cssVar('--good-ink', '#4ade80');
     const down = cssVar('--bad-ink', '#ff8080');
-    const priceFormat = { type: 'custom', formatter: fmtValue, minMove: factor === 1 ? minMoveFor(candles) : 0.01 };
+    const priceFormat = { type: 'custom', formatter: fmtAxisValue, minMove: factor === 1 ? minMoveFor(candles) : 0.01 };
     chart.priceScale('right').applyOptions({ mode: prefs.log ? 1 : 0, scaleMargins: { top: 0.08, bottom: prefs.ind.vol ? 0.22 : 0.06 } });
 
     if (prefs.style === 'line') {
@@ -1151,5 +1160,5 @@ const tokenChart = (() => {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 
-  return { open, close, loadLib, _test: { fmtTick, fmtValue, sma, ema, rsi, bollinger, normalizeCandles, mergeTail, mergeOlder, wantsOlder, normalizeHStyle, hexToRgba } };
+  return { open, close, loadLib, _test: { fmtTick, fmtValue, fmtAxisValue, sma, ema, rsi, bollinger, normalizeCandles, mergeTail, mergeOlder, wantsOlder, normalizeHStyle, hexToRgba } };
 })();
