@@ -1550,9 +1550,17 @@
   .tp-socials { margin-left: 0; width: 100%; }
   .tp-section-head { flex-wrap: wrap; }
   .token-page .diamond-hands-header { flex-direction: column; }
-  .token-page .holders-share-col { display: none; }
+  /* Phones keep Held for (the point of the page) and drop Balance and Value, which
+     pushed it off screen: the table used to show #, Wallet, Balance and a clipped Supply */
+  .token-page .holders-table .holders-share-col { display: table-cell; }
+  .token-page .holders-table th:nth-child(3),
+  .token-page .holders-table td:nth-child(3),
+  .token-page .holders-table th:nth-child(4),
+  .token-page .holders-table td:nth-child(4) { display: none; }
   .token-page .holders-table th,
-  .token-page .holders-table td { padding: 9px 10px; }
+  .token-page .holders-table td { padding: 9px 8px; }
+  /* An LP or Burn tag drops under the address instead of widening the column */
+  .token-page .holders-table td:nth-child(2) { white-space: normal; }
   .token-page .perf-metrics { gap: 8px; }
   .token-page .perf-metric { padding: 10px; }
   .token-page .perf-metric-value { font-size: 14px; }
@@ -1569,6 +1577,10 @@
   .token-page .pool-card { flex-direction: column; align-items: stretch; }
   .token-page .pool-stats { justify-content: space-between; }
   .token-page .pool-stat { align-items: flex-start; }
+  /* Three columns left ~95px each: "+480.0% from listing" broke over three lines */
+  .token-page .perf-metrics { grid-template-columns: minmax(0, 1fr); }
+  .token-page .perf-metric { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 10px; }
+  .token-page .perf-metric-label { flex: 1 1 auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -113,3 +113,12 @@ test('wantsOlder pages back only when launch is out of reach but within budget',
   // Past the provider's 180 days
   assert.strictEqual(wantsOlder({ ...base, tfSec: 14400, launchedAt: now - 400 * day, raw: [{ timestamp: now - 179.5 * day }] }), false);
 });
+
+test('fmtAxisValue blanks the margin below zero and float noise at zero', () => {
+  const { fmtAxisValue } = loadTokenChart()._test;
+  assert.strictEqual(fmtAxisValue(-0.05), '');
+  assert.strictEqual(fmtAxisValue(1.388e-17), '0');
+  assert.strictEqual(fmtAxisValue(0), '0');
+  assert.strictEqual(fmtAxisValue(0.01666), fmtValue(0.01666));
+  assert.strictEqual(fmtAxisValue(0.00001234), '0.0₄1234');
+});
