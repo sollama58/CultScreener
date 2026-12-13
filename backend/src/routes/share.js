@@ -85,6 +85,7 @@ async function loadToken(mint) {
     marketCap: num(c.marketCap) || num(r.market_cap),
     priceChange24h: num(c.priceChange24h) ?? num(r.price_change_24h),
     conviction: num(r.conviction_1m),
+    pairCreatedAt: r.pair_created_at || c.pairCreatedAt || null,
     holders: num(c.holders) || null,
     logoUri: r.logo_uri || c.logoUri || c.logoURI || null,
     bannerUrl: c.bannerUrl || null
@@ -124,7 +125,8 @@ router.get('/:mint', asyncHandler(async (req, res) => {
     parts.push(`${sign}${change.toFixed(2)}% 24h`);
   }
   if (mcap) parts.push(`MCap ${mcap}`);
-  if (conviction !== null) parts.push(`Diamond Hands ${Math.round(conviction)}%`);
+  if (shareCard.isEmergingCult(token)) parts.push('Diamond Hands: Emerging Cult');
+  else if (conviction !== null) parts.push(`Diamond Hands ${Math.round(conviction)}%`);
 
   let description = parts.length > 0
     ? parts.join(' | ')
