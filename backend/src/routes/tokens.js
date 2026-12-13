@@ -1260,6 +1260,7 @@ router.get('/leaderboard/conviction', asyncHandler(async (req, res) => {
         mcapAth: row.mcap_ath != null ? parseFloat(row.mcap_ath) : null,
         emergingCult: row.is_emerging_cult || false,
         techCoin: row.is_tech_coin || false,
+        ipCoin: row.is_ip_coin || false,
         holders: null,
         holderVelocity: null,
         // Latest daily Diamond Hands score (services/kingOfPill.js); the table's default order
@@ -1740,6 +1741,7 @@ router.get('/:mint', validateMint, requireAllowedToken, asyncHandler(async (req,
         tokenResult.mcapAthAt = curated.mcapAthAt;
         tokenResult.emergingCult = curated.emergingCult || false;
         tokenResult.techCoin = curated.techCoin || false;
+        tokenResult.ipCoin = curated.ipCoin || false;
       }
 
       // Also save to database for future reference

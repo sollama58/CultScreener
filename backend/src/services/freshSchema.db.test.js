@@ -46,14 +46,16 @@ if (!DB_URL) {
   });
 
   describe('curated tokens', () => {
-    test('initializeDatabase creates the emerging-cult and tech-coin flags', async () => {
+    test('initializeDatabase creates the emerging-cult, tech-coin and ip-coin flags', async () => {
       const MINT = 'FreshCurated1111111111111111111111111111111';
       await db.addCuratedToken(MINT);
       await db.setEmergingCult(MINT, true);
       await db.setTechCoin(MINT, true);
+      await db.setIpCoin(MINT, true);
       const token = await db.getCuratedToken(MINT);
       assert.strictEqual(token.emergingCult, true);
       assert.strictEqual(token.techCoin, true);
+      assert.strictEqual(token.ipCoin, true);
       const list = await db.getCuratedTokens();
       assert.ok(list.some(t => t.mintAddress === MINT));
       const board = await db.getTopConvictionTokens(10, 0);

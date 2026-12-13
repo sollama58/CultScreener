@@ -127,7 +127,10 @@
 // v106: token page on phones - the holders table keeps Held for and fits the screen, listing
 // performance stacks; chart price scale no longer labels the margin below zero - token.css v13,
 // tokenChart.js v13.
-const CACHE_VERSION = 'holdex-v106';
+// v107: IP list tab on the home board and an IP badge on the token page (memes with owned
+// intellectual property, set per token in admin) - styles.css v32, token.css v14, homeBoard.js v4,
+// tokenDetail.js v46, admin.js v27.
+const CACHE_VERSION = 'holdex-v107';
 // v86: token page keeps '--' for market data a price-only retry can't fill, and Circulating
 // subtracts locked and burn-wallet supply - tokenDetail.js v36.
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
@@ -138,19 +141,19 @@ const API_CACHE = `${CACHE_VERSION}-api`;
 // HTML files are intentionally omitted here — they use network-first so users
 // always get fresh markup (which references versioned ?v=N asset URLs).
 const APP_SHELL = [
-  '/css/styles.css?v=31',
+  '/css/styles.css?v=32',
   '/css/home.css?v=10',
-  '/css/token.css?v=13',
+  '/css/token.css?v=14',
   '/js/config.js?v=6',
   '/js/api.js?v=24',
   '/js/deviceLink.js?v=4',
   '/js/wallet.js?v=8',
   '/js/tokenTable.js?v=10',
-  '/js/homeBoard.js?v=3',
+  '/js/homeBoard.js?v=4',
   '/js/boardShot.js?v=2',
   '/js/kotpShot.js?v=3',
   '/js/kotp.js?v=9',
-  '/js/tokenDetail.js?v=45',
+  '/js/tokenDetail.js?v=46',
   '/js/chartDrawings.js?v=1',
   '/js/chartShot.js?v=6',
   '/js/tokenChart.js?v=13',

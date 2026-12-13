@@ -36,6 +36,7 @@ if (!DB_URL) {
     // Added by db/migrate.js rather than database.js init, which is all this test runs
     await db.pool.query('ALTER TABLE curated_tokens ADD COLUMN IF NOT EXISTS is_emerging_cult BOOLEAN DEFAULT FALSE');
     await db.pool.query('ALTER TABLE curated_tokens ADD COLUMN IF NOT EXISTS is_tech_coin BOOLEAN DEFAULT FALSE');
+    await db.pool.query('ALTER TABLE curated_tokens ADD COLUMN IF NOT EXISTS is_ip_coin BOOLEAN DEFAULT FALSE');
     await clean();
   });
 

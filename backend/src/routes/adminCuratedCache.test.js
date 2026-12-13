@@ -39,6 +39,7 @@ before(() => {
     removeCuratedToken: async () => ({ mint_address: MINT }),
     setEmergingCult: async () => ({ mint_address: MINT }),
     setTechCoin: async () => ({ mint_address: MINT }),
+    setIpCoin: async () => ({ mint_address: MINT }),
     // Holds the backfill loop open until the test releases it
     getCuratedTokens: () => new Promise(r => { releaseBackfill = () => r([]); }),
   });
@@ -100,14 +101,19 @@ describe('admin curated tokens and the leaderboard cache', () => {
 });
 
 describe('admin label toggles', () => {
-  for (const [routePath, body] of [['/curated/:mint/emerging-cult', { emergingCult: true }], ['/curated/:mint/tech-coin', { techCoin: true }]]) {
-    test(`${routePath} clears the cached leaderboard the Tech and Emerging tabs read`, async () => {
+  for (const [routePath, body] of [['/curated/:mint/emerging-cult', { emergingCult: true }], ['/curated/:mint/tech-coin', { techCoin: true }], ['/curated/:mint/ip-coin', { ipCoin: true }]]) {
+    test(`${routePath} clears the cached leaderboard the Tech, Emerging and IP tabs read`, async () => {
       calls.length = 0;
       const { status } = await call('patch', routePath, { params: { mint: MINT }, body });
       assert.strictEqual(status, 200);
       assert.ok(calls.some(([op, p]) => op === 'clearPattern' && p === 'leaderboard:conviction:*'), JSON.stringify(calls));
     });
   }
+
+  test('/curated/:mint/ip-coin rejects a non-boolean', async () => {
+    const { status } = await call('patch', '/curated/:mint/ip-coin', { params: { mint: MINT }, body: { ipCoin: 'yes' } });
+    assert.strictEqual(status, 400);
+  });
 });
 
 describe('admin wipe-token-cache', () => {

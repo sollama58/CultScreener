@@ -2,7 +2,7 @@
 // The home page board (2026-12-11, the "Arcade board" redesign). One table replaces the five
 // home tabs it grew out of: Diamond Hands, Performance, Tech, Emerging and vs SOL.
 //
-// Two controls drive it. The list tabs pick WHICH tokens (All, Tech, Emerging) and the
+// Two controls drive it. The list tabs pick WHICH tokens (All, Tech, Emerging, IP) and the
 // "Rank by" row picks HOW they are ranked (Diamond Hands score, ATH or now since listing, vs SOL,
 // held 3mo+, holders). Every list can be ranked every way, which the old tabs could not do (Tech
 // and Emerging were random order, Performance and vs SOL always covered every token). The column
@@ -32,6 +32,9 @@ const homeBoard = {
     all: { label: 'All', test: () => true },
     tech: { label: 'Tech', test: t => !!t.techCoin },
     emerging: { label: 'Emerging', test: t => !!t.emergingCult },
+    // Memes with owned intellectual property (2026-12-13). Unlike Tech and Emerging, the rows carry
+    // no IP tag: the owner wants the badge on the token page only.
+    ip: { label: 'IP', test: t => !!t.ipCoin },
   },
 
   // Rank by: each lens is a sort key with its column. order is the Rank by row, left to right.

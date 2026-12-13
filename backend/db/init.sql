@@ -101,7 +101,8 @@ CREATE TABLE IF NOT EXISTS curated_tokens (
     dexscreener_updated_at TIMESTAMP WITH TIME ZONE,
     added_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     is_emerging_cult BOOLEAN DEFAULT FALSE,
-    is_tech_coin BOOLEAN DEFAULT FALSE
+    is_tech_coin BOOLEAN DEFAULT FALSE,
+    is_ip_coin BOOLEAN DEFAULT FALSE
 );
 
 -- =====================================================

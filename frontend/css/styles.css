@@ -5626,7 +5626,8 @@ textarea {
 .cult-hammer,
 .psg-hammer,
 .emerging-cult-badge,
-.tech-coin-detail-badge {
+.tech-coin-detail-badge,
+.ip-coin-detail-badge {
   font-variant-emoji: emoji;
   font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", emoji, sans-serif;
 }
@@ -5650,8 +5651,9 @@ textarea {
   flex-shrink: 0;
 }
 
-/* Tech Coin label badge — token detail page */
-.tech-coin-detail-badge {
+/* Tech Coin and IP label badges — token detail page */
+.tech-coin-detail-badge,
+.ip-coin-detail-badge {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
