@@ -38,7 +38,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400..700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 
-  <link rel="stylesheet" href="css/styles.css?v=32">
+  <link rel="stylesheet" href="css/styles.css?v=33">
   <link rel="dns-prefetch" href="https://api.jup.ag">
   <link rel="dns-prefetch" href="https://api.dexscreener.com">
 
@@ -48,7 +48,7 @@
   <link rel="preload" href="js/config.js?v=6" as="script">
   <link rel="preload" href="js/api.js?v=24" as="script">
   <link rel="preload" href="js/wallet.js?v=8" as="script">
-  <link rel="preload" href="js/tokenDetail.js?v=46" as="script">
+  <link rel="preload" href="js/tokenDetail.js?v=47" as="script">
 </head>
 <body>
   <header class="header">
@@ -185,8 +185,8 @@
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/><line x1="7" y1="7" x2="10" y2="10"/><line x1="14" y1="10" x2="17" y2="7"/><line x1="7" y1="17" x2="10" y2="14"/><line x1="14" y1="14" x2="17" y2="17"/></svg>
             Bubblemaps
           </a>
-          <button id="share-btn" class="tp-btn" title="Share this token">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+          <button type="button" id="share-btn" class="tp-btn" title="Share this token" aria-haspopup="dialog">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
             Share
           </button>
           <!-- Token Socials (populated by JS) -->
@@ -243,7 +243,7 @@
               </div>
               <div class="tp-head-actions">
                 <span class="holders-updated" id="holders-updated"></span>
-                <button class="tp-icon-btn holders-share-btn" id="holders-share" disabled title="Waiting for holder data..." aria-label="Share holder analytics">
+                <button type="button" class="tp-icon-btn holders-share-btn" id="holders-share" disabled title="Waiting for holder data..." aria-label="Share holder analytics" aria-haspopup="dialog">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
                 </button>
                 <button class="tp-icon-btn holders-refresh-btn" id="holders-refresh" title="Refresh holder data" aria-label="Refresh holder data">
@@ -405,11 +405,8 @@
                   <button type="button" data-range="90d">90D</button>
                   <button type="button" data-range="all">All</button>
                 </div>
-                <button type="button" class="tp-icon-btn" data-shot="copy" title="Copy chart image" aria-label="Copy chart image" disabled>
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                </button>
-                <button type="button" class="tp-icon-btn" data-shot="download" title="Download chart image" aria-label="Download chart image" disabled>
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <button type="button" class="tp-icon-btn" data-shot="share" title="Share an image of the holder chart" aria-label="Share an image of the holder chart" aria-haspopup="dialog" disabled>
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
                 </button>
               </div>
             </div>
@@ -531,14 +528,15 @@
   <script src="js/announcements.js?v=2"></script>
   <script src="js/deviceLink.js?v=4"></script>
   <script src="js/wallet.js?v=8"></script>
-  <script src="js/tokenDetail.js?v=46"></script>
+  <script src="js/shareSheet.js?v=1"></script>
+  <script src="js/tokenDetail.js?v=47"></script>
   <!-- holderBehavior.js loads Solana web3 from unpkg on the first burn -->
-  <script src="js/holderBehavior.js?v=16"></script>
+  <script src="js/holderBehavior.js?v=17"></script>
   <!-- Chart modal; loads js/vendor/lightweight-charts on first open -->
   <script src="js/chartDrawings.js?v=1"></script>
-  <script src="js/chartShot.js?v=6"></script>
-  <script src="js/tokenChart.js?v=13"></script>
-  <script src="js/holderChart.js?v=9"></script>
+  <script src="js/chartShot.js?v=7"></script>
+  <script src="js/tokenChart.js?v=14"></script>
+  <script src="js/holderChart.js?v=10"></script>
   <script src="js/pwa.js?v=3"></script>
 </body>
 </html>

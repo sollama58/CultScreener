@@ -140,3 +140,11 @@ test('the share image writes each ranking in its own units', () => {
   assert.strictEqual(fmtPct(-8.43), '-8.4%');
   assert.strictEqual(fmtMcap(15290000), '$15.3M');
 });
+
+test('the board share links back to the board as ranked', () => {
+  const { b } = loadBoard();
+  b.sort = 'dh';
+  b.dir = 'desc';
+  b._rows = [];
+  assert.strictEqual(b.shareSpec().link, 'https://holdex.live/');
+});

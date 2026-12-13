@@ -271,9 +271,8 @@ const tokenChart = (() => {
             </div>
           </div>
           <div class="tc-head-tools">
-            ${typeof chartShot !== 'undefined' ? `
-            <button type="button" class="tc-close" data-shot="copy" title="Copy chart image" aria-label="Copy chart image">${chartShot.ICONS.copy}</button>
-            <button type="button" class="tc-close" data-shot="download" title="Download chart image" aria-label="Download chart image">${chartShot.ICONS.download}</button>` : ''}
+            ${typeof chartShot !== 'undefined' && typeof shareSheet !== 'undefined' ? `
+            <button type="button" class="tc-close" data-shot="share" title="Share an image of the chart" aria-label="Share an image of the chart" aria-haspopup="dialog">${shareSheet.ICONS.share}</button>` : ''}
             <button type="button" class="tc-close" id="tc-close" aria-label="Close chart">&times;</button>
           </div>
         </div>
@@ -996,8 +995,20 @@ const tokenChart = (() => {
           ] : [],
         });
       };
-      if (t.dataset.shot === 'copy') chartShot.copy(make, 'chart');
-      else chartShot.download(make, 'chart');
+      // The chart is captured at once, before the share sheet covers it
+      const pending = make();
+      const { info } = state;
+      const sym = info.symbol ? `$${String(info.symbol).replace(/^\$/, '')}` : (info.name || 'Token');
+      shareSheet.open({
+        title: `Share the ${sym} chart`,
+        what: 'Chart image',
+        render: () => pending,
+        kind: 'chart',
+        token: { name: info.name, symbol: info.symbol },
+        link: info.mint ? shareSheet.tokenLink(info.mint) : undefined,
+        text: `${sym} chart on HolDEX`,
+        opener: t,
+      });
       return;
     }
     if (t.hasAttribute('data-hstyle-toggle')) { setHStyleOpen(state.root.querySelector('#tc-hstyle').hidden); return; }

@@ -155,20 +155,10 @@ const tokenDetail = {
     const addressEl = document.getElementById('token-address');
     bindHandler(addressEl, 'click', copyHandler);
 
-    // Share button — copies a share URL with rich social media previews
+    // Share button: the share sheet (shareSheet.js) with the token's link preview card, the
+    // image a pasted holdex.live/share/<mint> link unfurls with
     const shareBtn = document.getElementById('share-btn');
-    const shareHandler = async () => {
-      // The link is on holdex.live. The static site rewrites /share/* to the API's /share
-      // (render.yaml routes), which renders the OG tags for crawlers and sends people on to
-      // the token page. Local dev has no such rewrite, so it links the API directly.
-      const apiBase = (typeof config !== 'undefined' && config.api?.baseUrl) || '';
-      const isLocal = /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname);
-      const shareBase = isLocal ? apiBase : 'https://holdex.live';
-      const shareUrl = `${shareBase}/share/${encodeURIComponent(this.mint)}`;
-      const copied = await utils.copyToClipboard(shareUrl);
-      if (copied) toast.success('Share link copied to clipboard');
-    };
-    bindHandler(shareBtn, 'click', shareHandler);
+    bindHandler(shareBtn, 'click', () => this.shareToken(shareBtn));
 
     // Holders refresh button — debounced to 10s after a manual refresh to prevent spam
     const holdersRefreshBtn = document.getElementById('holders-refresh');
@@ -1411,20 +1401,66 @@ const tokenDetail = {
     el.textContent = this._formatHoldTime(avgMs);
   },
 
-  // Public entry point called from holderBehavior.js share button —
-  // passes the already-fetched HB data so we don't need a second API call.
-  async shareWithHBData(hbData) {
-    return this._shareHolderAnalytics(hbData);
+  // Share link of this token (holdex.live/share/<mint>, see useShareableUrl)
+  shareLink() {
+    return shareSheet.tokenLink(this.mint);
   },
 
-  // Share holder analytics as a screenshot image.
-  // @param {Object|null} preloadedHBData — HB analysis result if already available
-  async _shareHolderAnalytics(preloadedHBData = null) {
-    const graphic = document.getElementById('holders-graphic');
-    if (!graphic) return;
+  // The header's Share button: the share sheet with the token's link preview card (the API's
+  // og-image, read with CORS) so the image and the link travel together
+  shareToken(opener) {
+    if (typeof shareSheet === 'undefined' || !this.mint) return;
+    const t = this.token || {};
+    const sym = t.symbol ? `$${String(t.symbol).replace(/^\$/, '')}` : (t.name || 'this token');
+    const apiBase = (typeof config !== 'undefined' && config.api?.baseUrl) || '';
+    shareSheet.open({
+      title: `Share ${sym}`,
+      what: 'Token card',
+      render: async () => {
+        const r = await fetch(`${apiBase}/share/${encodeURIComponent(this.mint)}/og-image.png`);
+        if (!r.ok) throw new Error(`og-image ${r.status}`);
+        return r.blob();
+      },
+      kind: 'card',
+      token: { name: t.name, symbol: t.symbol },
+      link: this.shareLink(),
+      text: `${sym} on HolDEX`,
+      prefer: 'link',
+      ratio: '1200 / 630',
+      opener,
+    });
+  },
 
-    const btn = document.getElementById('holders-share');
-    if (btn) { btn.disabled = true; btn.classList.add('spinning'); }
+  // Public entry point called from holderBehavior.js share button —
+  // passes the already-fetched HB data so we don't need a second API call.
+  shareWithHBData(hbData, opener) {
+    return this._shareHolderAnalytics(hbData, opener);
+  },
+
+  // Share holder analytics: the share sheet with a screenshot of the section
+  // @param {Object|null} preloadedHBData — HB analysis result if already available
+  _shareHolderAnalytics(preloadedHBData = null, opener = null) {
+    if (typeof shareSheet === 'undefined' || !document.getElementById('holders-graphic')) return;
+    const t = this.token || {};
+    const sym = t.symbol ? `$${String(t.symbol).replace(/^\$/, '')}` : (t.name || 'Token');
+    shareSheet.open({
+      title: `Share ${sym} holder analytics`,
+      what: 'Holder analytics image',
+      render: () => this._renderHolderAnalytics(preloadedHBData),
+      kind: preloadedHBData ? 'analysis' : 'conviction',
+      token: { name: t.name, symbol: t.symbol },
+      link: this.shareLink(),
+      text: `${sym} holder analytics on HolDEX`,
+      ratio: '4 / 5',
+      opener: opener || document.getElementById('holders-share'),
+    });
+  },
+
+  // Screenshot of the holder analytics section, framed with the token's name and price
+  // (and the Holder Behavior stats when they are in): a canvas for the share sheet
+  async _renderHolderAnalytics(preloadedHBData = null) {
+    const graphic = document.getElementById('holders-graphic');
+    if (!graphic) throw new Error('No holder analytics on this page');
 
     // Elements we inject for the screenshot and remove after
     const injected = [];
@@ -1446,21 +1482,7 @@ const tokenDetail = {
     };
 
     try {
-      // Dynamically load html2canvas if not already loaded
-      if (typeof html2canvas === 'undefined') {
-        await Promise.race([
-          new Promise((resolve, reject) => {
-            const script = document.createElement('script');
-            script.src = 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';
-            script.integrity = 'sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H';
-            script.crossOrigin = 'anonymous';
-            script.onload = resolve;
-            script.onerror = () => reject(new Error('Failed to load screenshot library'));
-            document.head.appendChild(script);
-          }),
-          new Promise((_, reject) => setTimeout(() => reject(new Error('Screenshot library load timeout')), 8000)),
-        ]);
-      }
+      const html2canvas = await shareSheet.html2canvasLib();
 
       const esc = (s) => utils.escapeHtml(s || '');
       const tokenName = this.token?.name || '';
@@ -1470,30 +1492,9 @@ const tokenDetail = {
       const priceChangeStr = typeof priceChange === 'number' ? `${priceChange >= 0 ? '+' : ''}${priceChange.toFixed(2)}%` : '';
       const priceColor = priceChange >= 0 ? '#22c55e' : '#ef4444';
 
-      // Pre-load logo as a data URL to avoid CORS issues with html2canvas
-      let logoDataUrl = '';
+      // The logo as a data URL so html2canvas can draw it without tainting the canvas
       const logoEl = document.getElementById('token-logo');
-      if (logoEl && logoEl.src && !logoEl.src.startsWith('data:')) {
-        try {
-          const img = new Image();
-          img.crossOrigin = 'anonymous';
-          await new Promise((resolve, reject) => {
-            img.onload = resolve;
-            img.onerror = resolve; // don't fail if logo can't load
-            img.src = logoEl.src;
-            setTimeout(resolve, 2000); // 2s timeout
-          });
-          if (img.naturalWidth > 0) {
-            const c = document.createElement('canvas');
-            c.width = img.naturalWidth;
-            c.height = img.naturalHeight;
-            c.getContext('2d').drawImage(img, 0, 0);
-            try { logoDataUrl = c.toDataURL('image/png'); } catch (_) {}
-          }
-        } catch (_) {}
-      } else if (logoEl) {
-        logoDataUrl = logoEl.src; // already a data URL
-      }
+      const logoDataUrl = await shareSheet.logoDataUrl(logoEl && logoEl.src);
 
       // If HB data wasn't preloaded, try a fast cached fetch (3s timeout, non-blocking)
       let hbData = preloadedHBData;
@@ -1540,9 +1541,9 @@ const tokenDetail = {
 
       // 1. Header bar: logo + name + price
       const header = document.createElement('div');
-      header.style.cssText = `display:flex;align-items:center;justify-content:space-between;padding-bottom:0.85rem;margin-bottom:0.85rem;border-bottom:1px solid ${C.border};`;
+      header.style.cssText = `display:flex;align-items:center;justify-content:space-between;gap:0.75rem;padding-bottom:0.85rem;margin-bottom:0.85rem;border-bottom:1px solid ${C.border};`;
       header.innerHTML = `
-        <div style="display:flex;align-items:center;gap:0.6rem;">
+        <div style="display:flex;align-items:center;flex-wrap:wrap;gap:0.35rem 0.6rem;min-width:0;">
           ${logoDataUrl ? `<img src="${logoDataUrl}" style="width:32px;height:32px;border-radius:50%;background:${C.tile};">` : ''}
           <div>
             <div style="font-size:1rem;font-weight:800;color:${C.ink};letter-spacing:-0.02em;line-height:1.2;">${esc(tokenName)}</div>
@@ -1550,7 +1551,7 @@ const tokenDetail = {
           </div>
           ${this.isKingOfPill() ? `<span style="display:inline-flex;align-items:center;gap:4px;margin-left:0.35rem;padding:2px 8px;border-radius:999px;font-size:0.68rem;font-weight:700;color:#fde68a;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.45);white-space:nowrap;">💊 King of the Pill</span>` : ''}
         </div>
-        <div style="text-align:right;">
+        <div style="text-align:right;flex:none;">
           ${tokenPrice ? `<div style="font-size:1.1rem;font-weight:700;color:${C.ink};font-family:'JetBrains Mono',monospace;letter-spacing:-0.02em;">${esc(tokenPrice)}</div>` : ''}
           ${priceChangeStr ? `<div style="font-size:0.75rem;font-weight:600;color:${priceColor};font-family:'JetBrains Mono',monospace;">${esc(priceChangeStr)}</div>` : ''}
         </div>`;
@@ -1605,69 +1606,19 @@ const tokenDetail = {
 
       // 4. Show watermark for screenshot (hidden on normal page via CSS)
       const watermark = graphic.querySelector('.diamond-hands-watermark');
-      let watermarkWasHidden = false;
-      if (watermark) {
-        const cs = getComputedStyle(watermark);
-        watermarkWasHidden = cs.display === 'none';
-        if (watermarkWasHidden) {
-          watermark.style.display = 'inline-flex';
-        }
-      }
+      if (watermark && getComputedStyle(watermark).display === 'none') watermark.style.display = 'inline-flex';
 
-      const canvas = await html2canvas(graphic, {
+      // useCORS, not allowTaint: one tainting image made toBlob() throw and the whole share fail
+      return await html2canvas(graphic, {
         backgroundColor: C.page,
         scale: 2,
-        allowTaint: true,
+        useCORS: true,
         logging: false,
       });
-
-      // Restore DOM state
-      if (watermark && watermarkWasHidden) { watermark.style.display = ''; }
-      restoreAll();
-
-      const blob = await new Promise((resolve, reject) => {
-        canvas.toBlob(b => b ? resolve(b) : reject(new Error('Canvas toBlob failed')), 'image/png');
-      });
-      const filename = `${(tokenSymbol || tokenName || 'token').toLowerCase()}-${hbData ? 'analysis' : 'conviction'}.png`;
-
-      // Try native share (mobile)
-      if (navigator.share && navigator.canShare) {
-        const file = new File([blob], filename, { type: 'image/png' });
-        const shareData = { files: [file] };
-        if (navigator.canShare(shareData)) {
-          try {
-            await navigator.share(shareData);
-          } catch (shareErr) {
-            if (shareErr.name !== 'AbortError') throw shareErr;
-          }
-          return;
-        }
-      }
-
-      // Fallback: copy to clipboard
-      if (navigator.clipboard && navigator.clipboard.write) {
-        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-        if (typeof toast !== 'undefined') toast.success('Screenshot copied to clipboard!');
-      } else {
-        // Last fallback: download
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-        if (typeof toast !== 'undefined') toast.success('Screenshot downloaded!');
-      }
-    } catch (err) {
-      console.error('Share conviction stats error:', err.message);
-      if (typeof toast !== 'undefined') toast.error('Failed to capture screenshot');
     } finally {
       restoreAll();
-      const watermark = document.querySelector('#holders-graphic .diamond-hands-watermark');
+      const watermark = graphic.querySelector('.diamond-hands-watermark');
       if (watermark) watermark.style.display = '';
-      if (btn) { btn.disabled = false; btn.classList.remove('spinning'); }
     }
   },
 

@@ -1,7 +1,7 @@
 // King of the Pill share image: the King on its own, or the King on a podium with the two
 // runners-up from today's Diamond Hands scores. Drawn on a canvas in the same style as the
-// chart images (chartShot.js, whose drawing, copy and download helpers it reuses) and opened
-// from the Share button beside the banner (kotp.js).
+// chart images (chartShot.js, whose drawing helpers it reuses) and shown in the share sheet
+// (shareSheet.js) from the Share button beside the banner (kotp.js).
 const kotpShot = (() => {
   const W = 1200;
   const H = 675;

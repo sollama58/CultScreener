@@ -323,6 +323,23 @@ const holderChart = (() => {
       ],
     });
   }
+  // The share sheet (shareSheet.js) with the chart image. The chart is captured at once, before
+  // the sheet covers anything, then drawn into the frame.
+  function shareImage(opener) {
+    const pending = makeShot();
+    const tk = (typeof tokenDetail !== 'undefined' && tokenDetail.token) || {};
+    const sym = tk.symbol ? `$${String(tk.symbol).replace(/^\$/, '')}` : (tk.name || 'Token');
+    shareSheet.open({
+      title: `Share the ${sym} holder chart`,
+      what: 'Chart image',
+      render: () => pending,
+      kind: 'holders',
+      token: { name: tk.name, symbol: tk.symbol },
+      link: typeof tokenDetail !== 'undefined' && tokenDetail.mint ? shareSheet.tokenLink(tokenDetail.mint) : undefined,
+      text: `${sym} holders on HolDEX`,
+      opener,
+    });
+  }
   function setShotEnabled(on) {
     st?.root.querySelectorAll('[data-shot]').forEach(b => { b.disabled = !on; });
   }
@@ -330,9 +347,8 @@ const holderChart = (() => {
   function onClick(e) {
     const shot = e.target.closest('[data-shot]');
     if (shot) {
-      if (!st.chart || typeof chartShot === 'undefined') return;
-      if (shot.dataset.shot === 'copy') chartShot.copy(makeShot, 'holders');
-      else chartShot.download(makeShot, 'holders');
+      if (!st.chart || typeof chartShot === 'undefined' || typeof shareSheet === 'undefined') return;
+      shareImage(shot);
       return;
     }
     const b = e.target.closest('.hc-range button');

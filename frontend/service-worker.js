@@ -130,7 +130,11 @@
 // v107: IP list tab on the home board and an IP badge on the token page (memes with owned
 // intellectual property, set per token in admin) - styles.css v32, token.css v14, homeBoard.js v4,
 // tokenDetail.js v46, admin.js v27.
-const CACHE_VERSION = 'holdex-v107';
+// v108: every Share button opens one share sheet (new js/shareSheet.js) with a preview and Share,
+// Copy image, Download and Copy link - styles.css v33, home.css v11, kotp.js v10, kotpShot.js v4,
+// boardShot.js v3, homeBoard.js v5, chartShot.js v7, tokenDetail.js v47, tokenChart.js v14,
+// holderChart.js v10, holderBehavior.js v17, cultify.js v27.
+const CACHE_VERSION = 'holdex-v108';
 // v86: token page keeps '--' for market data a price-only retry can't fill, and Circulating
 // subtracts locked and burn-wallet supply - tokenDetail.js v36.
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
@@ -141,24 +145,25 @@ const API_CACHE = `${CACHE_VERSION}-api`;
 // HTML files are intentionally omitted here — they use network-first so users
 // always get fresh markup (which references versioned ?v=N asset URLs).
 const APP_SHELL = [
-  '/css/styles.css?v=32',
-  '/css/home.css?v=10',
+  '/css/styles.css?v=33',
+  '/css/home.css?v=11',
   '/css/token.css?v=14',
   '/js/config.js?v=6',
   '/js/api.js?v=24',
   '/js/deviceLink.js?v=4',
   '/js/wallet.js?v=8',
   '/js/tokenTable.js?v=10',
-  '/js/homeBoard.js?v=4',
-  '/js/boardShot.js?v=2',
-  '/js/kotpShot.js?v=3',
-  '/js/kotp.js?v=9',
-  '/js/tokenDetail.js?v=46',
+  '/js/shareSheet.js?v=1',
+  '/js/homeBoard.js?v=5',
+  '/js/boardShot.js?v=3',
+  '/js/kotpShot.js?v=4',
+  '/js/kotp.js?v=10',
+  '/js/tokenDetail.js?v=47',
   '/js/chartDrawings.js?v=1',
-  '/js/chartShot.js?v=6',
-  '/js/tokenChart.js?v=13',
-  '/js/holderChart.js?v=9',
-  '/js/holderBehavior.js?v=16',
+  '/js/chartShot.js?v=7',
+  '/js/tokenChart.js?v=14',
+  '/js/holderChart.js?v=10',
+  '/js/holderBehavior.js?v=17',
   '/js/announcements.js?v=2',
   '/js/pwa.js?v=3',
   '/icons/icon.svg',
