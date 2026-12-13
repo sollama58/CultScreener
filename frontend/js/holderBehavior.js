@@ -147,51 +147,12 @@
     return { name: null, symbol: null };
   }
 
-  function buildShareText(tokenInfo, data) {
-    const ticker  = tokenInfo.symbol ? `$${tokenInfo.symbol.toUpperCase()}` : (tokenInfo.name || 'Token');
-    const avgHold = data.overallAvgHoldTimeMs ? formatDuration(data.overallAvgHoldTimeMs) : '—';
-    return [
-      `${ticker} Holder Behavior Analysis`,
-      `────────────────────`,
-      `Holders analyzed: ${data.analyzedCount}/${data.holderCount}`,
-      `Swaps analyzed: ${(data.totalSwapsAnalyzed || 0).toLocaleString()}`,
-      `Overall avg hold: ${avgHold}`,
-      ``,
-      `holdex.live`,
-    ].join('\n');
-  }
-
-  async function handleShare(tokenInfo, data) {
-    // On the token detail page — delegate to tokenDetail for the combined screenshot
-    // (diamond hands + holder behavior in one image, matching the DH share button)
+  // The token page's share sheet with the holder analytics image, the Holder Behavior stats
+  // added to it (tokenDetail.shareWithHBData). This file is only loaded on the token page.
+  function handleShare(data, opener) {
     if (typeof tokenDetail !== 'undefined' && typeof tokenDetail.shareWithHBData === 'function') {
-      return tokenDetail.shareWithHBData(data);
+      tokenDetail.shareWithHBData(data, opener);
     }
-
-    // Cultify page fallback — plain text share / clipboard copy
-    const ticker = tokenInfo.symbol ? `$${tokenInfo.symbol.toUpperCase()}` : (tokenInfo.name || 'Token');
-    const text   = buildShareText(tokenInfo, data);
-
-    if (typeof navigator.share === 'function') {
-      try {
-        await navigator.share({ title: `${ticker} Holder Behavior — HolDEX`, text, url: 'https://holdex.live' });
-        return;
-      } catch (e) {
-        if (e.name === 'AbortError') return;
-      }
-    }
-
-    // Clipboard fallback
-    try {
-      await navigator.clipboard.writeText(text);
-      const btn = document.getElementById('hb-share-btn');
-      if (btn) {
-        const orig = btn.innerHTML;
-        btn.textContent = 'Copied!';
-        btn.classList.add('is-good');
-        setTimeout(() => { btn.innerHTML = orig; btn.classList.remove('is-good'); }, 2000);
-      }
-    } catch {}
   }
 
   // ── Modal ─────────────────────────────────────────────────────────────
@@ -724,11 +685,8 @@
           <span class="hb-section-title">Holder Behavior</span>
           ${tickerHtml}
         </div>
-        <button class="hb-share-btn" id="hb-share-btn" title="Share results">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
-            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
-          </svg>
+        <button type="button" class="hb-share-btn" id="hb-share-btn" title="Share an image of the holder analytics with these results" aria-haspopup="dialog">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
           Share
         </button>
       </div>
@@ -741,7 +699,8 @@
     `);
 
     // Share button
-    document.getElementById('hb-share-btn')?.addEventListener('click', () => handleShare(tokenInfo, data));
+    const hbShare = document.getElementById('hb-share-btn');
+    hbShare?.addEventListener('click', () => handleShare(data, hbShare));
 
     // Tab switching
     document.querySelectorAll('.hb-tab').forEach(btn => {

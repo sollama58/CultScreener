@@ -569,11 +569,13 @@ const homeBoard = {
     } else if (this.sort === 'held') {
       note = 'Share of the top 250 holders who have held 3 months or more';
     }
-    return { list, key: this.sort, rankLabel: this.rankLabel(), asc: this.dir === 'asc', scope: scope.join(' · '), note };
+    // The board's list and ranking live in the hash (#list=tech&rank=ath), so the link opens it
+    const link = `https://holdex.live/${(typeof location !== 'undefined' && location.hash) || ''}`;
+    return { list, key: this.sort, rankLabel: this.rankLabel(), asc: this.dir === 'asc', scope: scope.join(' · '), note, link };
   },
 
   share() {
-    if (typeof boardShot === 'undefined' || typeof chartShot === 'undefined') return;
+    if (typeof boardShot === 'undefined' || typeof chartShot === 'undefined' || typeof shareSheet === 'undefined') return;
     const spec = this.shareSpec();
     if (!spec.list.length) {
       if (typeof toast !== 'undefined') toast.error('Nothing to share yet: no token in this list has a figure for this ranking');

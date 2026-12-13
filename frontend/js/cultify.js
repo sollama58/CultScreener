@@ -1074,7 +1074,7 @@
 
     // Share button (top-right of the graphic, same style as token page)
     html += `<div style="display:flex;justify-content:flex-end;margin-bottom:0.5rem;" id="cultify-share-wrap">
-      <button class="holders-share-btn" id="cultify-share-btn" title="Share conviction metrics">
+      <button type="button" class="holders-share-btn" id="cultify-share-btn" title="Share conviction metrics" aria-label="Share conviction metrics" aria-haspopup="dialog">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/>
           <polyline points="16 6 12 2 8 6"/>
@@ -1166,7 +1166,7 @@
 
     // Bind share button
     const shareBtn = document.getElementById('cultify-share-btn');
-    if (shareBtn) shareBtn.addEventListener('click', () => shareCultifyAnalytics(mint));
+    if (shareBtn) shareBtn.addEventListener('click', () => shareCultifyAnalytics(mint, shareBtn));
 
     // Start polling for diamond hands data. No fresh=true here: it evicts the shared
     // diamond-hands result the token page reads; only an explicit Retry asks for it.
@@ -1189,12 +1189,27 @@
 
   // ── Share screenshot ───────────────────────────────
 
-  async function shareCultifyAnalytics(mint) {
-    const graphic = document.getElementById('cultify-holders-graphic');
-    if (!graphic) return;
+  // The share sheet (shareSheet.js) with a screenshot of the conviction section
+  function shareCultifyAnalytics(mint, opener) {
+    if (typeof shareSheet === 'undefined' || !document.getElementById('cultify-holders-graphic')) return;
+    const sym = previewData?.symbol ? `$${String(previewData.symbol).replace(/^\$/, '')}` : (previewData?.name || 'Token');
+    shareSheet.open({
+      title: `Share ${sym} conviction metrics`,
+      what: 'Conviction image',
+      render: () => renderCultifyAnalytics(),
+      kind: 'conviction',
+      token: { name: previewData?.name, symbol: previewData?.symbol },
+      link: shareSheet.tokenLink(mint),
+      text: `${sym} conviction metrics on HolDEX`,
+      ratio: '4 / 5',
+      opener,
+    });
+  }
 
-    const btn = document.getElementById('cultify-share-btn');
-    if (btn) { btn.disabled = true; btn.classList.add('spinning'); }
+  // The conviction section framed with the token's name and price: a canvas for the share sheet
+  async function renderCultifyAnalytics() {
+    const graphic = document.getElementById('cultify-holders-graphic');
+    if (!graphic) throw new Error('No conviction metrics on this page');
 
     const injected = [];
     const hidden = [];
@@ -1214,18 +1229,7 @@
     };
 
     try {
-      // Dynamically load html2canvas
-      if (typeof html2canvas === 'undefined') {
-        await new Promise((resolve, reject) => {
-          const script = document.createElement('script');
-          script.src = 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';
-          script.integrity = 'sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H';
-          script.crossOrigin = 'anonymous';
-          script.onload = resolve;
-          script.onerror = () => reject(new Error('Failed to load screenshot library'));
-          document.head.appendChild(script);
-        });
-      }
+      const html2canvas = await shareSheet.html2canvasLib();
 
       const esc = escapeHtml;
       const tokenName = previewData?.name || '';
@@ -1235,28 +1239,8 @@
       const priceChangeStr = typeof priceChange === 'number' ? `${priceChange >= 0 ? '+' : ''}${priceChange.toFixed(2)}%` : '';
       const priceColor = priceChange >= 0 ? '#10b981' : '#ef4444';
 
-      // Pre-load logo as data URL to avoid CORS
-      let logoDataUrl = '';
-      const logoSrc = previewData?.logo || defaultLogo;
-      if (logoSrc && !logoSrc.startsWith('data:')) {
-        try {
-          const img = new Image();
-          img.crossOrigin = 'anonymous';
-          await new Promise((resolve) => {
-            img.onload = resolve;
-            img.onerror = resolve;
-            img.src = logoSrc;
-            setTimeout(resolve, 2000);
-          });
-          if (img.naturalWidth > 0) {
-            const c = document.createElement('canvas');
-            c.width = img.naturalWidth;
-            c.height = img.naturalHeight;
-            c.getContext('2d').drawImage(img, 0, 0);
-            try { logoDataUrl = c.toDataURL('image/png'); } catch (_) {}
-          }
-        } catch (_) {}
-      }
+      // The logo as a data URL so html2canvas can draw it without tainting the canvas
+      const logoDataUrl = await shareSheet.logoDataUrl(previewData?.logo || defaultLogo);
 
       // Hide share button from screenshot
       hideEl(document.getElementById('cultify-share-wrap'));
@@ -1290,62 +1274,19 @@
 
       // Show watermark for screenshot
       const watermark = graphic.querySelector('.diamond-hands-watermark');
-      let watermarkWasHidden = false;
-      if (watermark) {
-        const cs = getComputedStyle(watermark);
-        watermarkWasHidden = cs.display === 'none';
-        if (watermarkWasHidden) watermark.style.display = 'inline-flex';
-      }
+      if (watermark && getComputedStyle(watermark).display === 'none') watermark.style.display = 'inline-flex';
 
-      const canvas = await html2canvas(graphic, {
+      // useCORS, not allowTaint: one tainting image made toBlob() throw and the whole share fail
+      return await html2canvas(graphic, {
         backgroundColor: '#060607',
         scale: 2,
-        allowTaint: true,
+        useCORS: true,
         logging: false,
       });
-
-      if (watermark && watermarkWasHidden) watermark.style.display = '';
-      restoreAll();
-
-      const blob = await new Promise((resolve, reject) => {
-        canvas.toBlob(b => b ? resolve(b) : reject(new Error('Canvas toBlob failed')), 'image/png');
-      });
-      const filename = `${(tokenSymbol || tokenName || 'token').toLowerCase()}-conviction.png`;
-
-      // Try native share (mobile)
-      if (navigator.share && navigator.canShare) {
-        const file = new File([blob], filename, { type: 'image/png' });
-        const shareData = { files: [file] };
-        if (navigator.canShare(shareData)) {
-          try { await navigator.share(shareData); } catch (e) { if (e.name !== 'AbortError') throw e; }
-          return;
-        }
-      }
-
-      // Fallback: copy to clipboard
-      if (navigator.clipboard && navigator.clipboard.write) {
-        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-        if (typeof toast !== 'undefined') toast.success('Screenshot copied to clipboard!');
-      } else {
-        // Last fallback: download
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-        if (typeof toast !== 'undefined') toast.success('Screenshot downloaded!');
-      }
-    } catch (err) {
-      console.error('[Cultify] Share error:', err.message);
-      if (typeof toast !== 'undefined') toast.error('Failed to capture screenshot');
     } finally {
       restoreAll();
-      const watermark = document.querySelector('#cultify-holders-graphic .diamond-hands-watermark');
+      const watermark = graphic.querySelector('.diamond-hands-watermark');
       if (watermark) watermark.style.display = '';
-      if (btn) { btn.disabled = false; btn.classList.remove('spinning'); }
     }
   }
 

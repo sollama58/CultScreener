@@ -7,8 +7,8 @@
 //
 // It replaced the two lens-specific images the board inherited from its old tabs (the
 // html2canvas Performance card and the vs SOL Top 3/Top 10 image), so every ranking now shares.
-// Drawn on a canvas with chartShot.js's drawing, copy and download helpers, in the share dialog
-// the King of the Pill image uses (kotp-share-* in home.css), opened from the board's Share button.
+// Drawn on a canvas with chartShot.js's drawing helpers and shown in the share sheet
+// (shareSheet.js) that every Share button opens, from the board's Share button.
 const boardShot = (() => {
   const W = 1200;
   const H = 675;
@@ -417,87 +417,25 @@ const boardShot = (() => {
       canvas.toBlob(b => (b ? resolve(b) : reject(new Error('Could not export the image'))), 'image/png'));
   }
 
-  const SHARE_ICON = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>';
-
   /**
-   * The share dialog: a preview of the image with copy, download and (phones) native share.
-   * @param {object} spec as for render()
+   * The share sheet (shareSheet.js) for the board image, with a link to the board as shown.
+   * @param {object} spec as for render(), plus spec.link
    * @param {HTMLElement} [opener] gets focus back on close
    */
   function open(spec, opener) {
     const n = Math.min(10, spec.list.length);
     const title = `${spec.asc ? 'Bottom' : 'Top'} ${n} by ${spec.rankLabel}`;
-    let canFiles = false;
-    try {
-      canFiles = !!(navigator.canShare && typeof File !== 'undefined' &&
-        navigator.canShare({ files: [new File([''], 'b.png', { type: 'image/png' })] }));
-    } catch { canFiles = false; }
-
-    const overlay = document.createElement('div');
-    overlay.className = 'kotp-share-overlay';
-    overlay.innerHTML = `
-      <div class="kotp-share-panel board-share-panel" role="dialog" aria-modal="true" aria-labelledby="board-share-title">
-        <div class="kotp-share-head">
-          <h2 id="board-share-title"></h2>
-          <button type="button" class="kotp-share-close" aria-label="Close">&times;</button>
-        </div>
-        <div class="kotp-share-preview" aria-live="polite"><span class="kotp-share-loading">Drawing the image…</span></div>
-        <div class="kotp-share-actions">
-          <button type="button" class="kotp-share-action primary" data-act="copy">${chartShot.ICONS.copy}<span>Copy image</span></button>
-          <button type="button" class="kotp-share-action" data-act="download">${chartShot.ICONS.download}<span>Download</span></button>
-          ${canFiles ? `<button type="button" class="kotp-share-action" data-act="native">${SHARE_ICON}<span>Share…</span></button>` : ''}
-        </div>
-      </div>`;
-    // The ranking label is ours, but set it as text all the same
-    overlay.querySelector('#board-share-title').textContent = `Share the ${title}`;
-    document.body.appendChild(overlay);
-    document.body.classList.add('kotp-share-open');
-
-    const preview = overlay.querySelector('.kotp-share-preview');
-    const who = { name: `top${n}`, symbol: '' };
-    const kind = `by-${spec.key}`;
-    const drawing = render(spec).then(c => {
-      c.className = 'kotp-share-canvas';
-      c.setAttribute('role', 'img');
-      c.setAttribute('aria-label', title);
-      preview.innerHTML = '';
-      preview.appendChild(c);
-      return c;
+    return shareSheet.open({
+      title: `Share the ${title}`,
+      what: 'Leaderboard image',
+      render: () => render(spec),
+      kind: `by-${spec.key}`,
+      token: { name: `top${n}`, symbol: '' },
+      link: spec.link || 'https://holdex.live',
+      text: `HolDEX: ${title}`,
+      ratio: `${W} / ${H}`,
+      opener,
     });
-    drawing.catch(err => {
-      console.warn('[boardShot] share image failed:', err);
-      preview.innerHTML = '<span class="kotp-share-loading">Could not draw the image</span>';
-    });
-    const make = () => drawing.then(toBlob);
-
-    const onKey = (e) => { if (e.key === 'Escape') close(); };
-    const close = () => {
-      document.removeEventListener('keydown', onKey);
-      overlay.remove();
-      document.body.classList.remove('kotp-share-open');
-      if (opener) opener.focus();
-    };
-    overlay.addEventListener('click', (e) => {
-      if (e.target === overlay) return close();
-      const b = e.target.closest('button');
-      if (!b) return;
-      if (b.classList.contains('kotp-share-close')) return close();
-      const what = 'Leaderboard image';
-      if (b.dataset.act === 'copy') chartShot.copy(make, kind, { what, token: who });
-      else if (b.dataset.act === 'download') chartShot.download(make, kind, { what, token: who });
-      else if (b.dataset.act === 'native') {
-        make().then(blob => {
-          const file = new File([blob], chartShot.filename(kind, who), { type: 'image/png' });
-          return navigator.share({ files: [file], title: `HolDEX: ${title}`, url: 'https://holdex.live' });
-        }).catch(err => {
-          if (err && err.name === 'AbortError') return;
-          console.warn('[boardShot] share failed:', err && err.message);
-          if (typeof toast !== 'undefined') toast.error('Could not share the image');
-        });
-      }
-    });
-    document.addEventListener('keydown', onKey);
-    overlay.querySelector('[data-act="copy"]').focus();
   }
 
   return { render, open, toBlob, W, H, _test: { fmtPct, fmtMcap, metric } };
