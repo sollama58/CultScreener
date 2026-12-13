@@ -674,57 +674,39 @@ router.patch('/curated/:mint/ath', adminWriteLimiter, asyncHandler(async (req, r
   res.json({ success: true, token: updated });
 }));
 
-// PATCH /api/admin/curated/:mint/emerging-cult — Toggle the "Emerging Cult" label
-router.patch('/curated/:mint/emerging-cult', adminWriteLimiter, asyncHandler(async (req, res) => {
-  const { mint } = req.params;
-  if (!mint || !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(mint)) {
-    return res.status(400).json({ error: 'Invalid mint address' });
-  }
+// PATCH /api/admin/curated/:mint/<label> — toggle one of the per-token list labels that the home
+// board's list tabs (Tech, Emerging, IP) filter on and the token page shows as a badge.
+function curatedLabelRoute(routePath, bodyKey, setter) {
+  router.patch(routePath, adminWriteLimiter, asyncHandler(async (req, res) => {
+    const { mint } = req.params;
+    if (!mint || !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(mint)) {
+      return res.status(400).json({ error: 'Invalid mint address' });
+    }
 
-  const value = req.body.emergingCult;
-  if (typeof value !== 'boolean') {
-    return res.status(400).json({ error: 'emergingCult must be a boolean' });
-  }
+    const value = req.body[bodyKey];
+    if (typeof value !== 'boolean') {
+      return res.status(400).json({ error: `${bodyKey} must be a boolean` });
+    }
 
-  const updated = await db.setEmergingCult(mint, value);
-  if (!updated) {
-    return res.status(404).json({ error: 'Token not found in curated list' });
-  }
+    const updated = await db[setter](mint, value);
+    if (!updated) {
+      return res.status(404).json({ error: 'Token not found in curated list' });
+    }
 
-  // Invalidate token cache so the label shows immediately. The Tech and Emerging tabs read the
-  // labels from the conviction leaderboard rows, so that cache goes too.
-  await cache.delete(`token:${mint}`).catch(() => {});
-  await require('../services/curatedTokens').invalidateCuratedList();
-  await cache.clearPattern('leaderboard:conviction:*').catch(() => {});
+    // Invalidate token cache so the label shows immediately. The list tabs read the labels from
+    // the conviction leaderboard rows, so that cache goes too.
+    await cache.delete(`token:${mint}`).catch(() => {});
+    await require('../services/curatedTokens').invalidateCuratedList();
+    await cache.clearPattern('leaderboard:conviction:*').catch(() => {});
 
-  res.json({ success: true, emergingCult: value });
-}));
+    res.json({ success: true, [bodyKey]: value });
+  }));
+}
 
-// PATCH /api/admin/curated/:mint/tech-coin — Toggle the "Tech Coin" label
-router.patch('/curated/:mint/tech-coin', adminWriteLimiter, asyncHandler(async (req, res) => {
-  const { mint } = req.params;
-  if (!mint || !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(mint)) {
-    return res.status(400).json({ error: 'Invalid mint address' });
-  }
-
-  const value = req.body.techCoin;
-  if (typeof value !== 'boolean') {
-    return res.status(400).json({ error: 'techCoin must be a boolean' });
-  }
-
-  const updated = await db.setTechCoin(mint, value);
-  if (!updated) {
-    return res.status(404).json({ error: 'Token not found in curated list' });
-  }
-
-  // Invalidate token cache so the label shows immediately. The Tech and Emerging tabs read the
-  // labels from the conviction leaderboard rows, so that cache goes too.
-  await cache.delete(`token:${mint}`).catch(() => {});
-  await require('../services/curatedTokens').invalidateCuratedList();
-  await cache.clearPattern('leaderboard:conviction:*').catch(() => {});
-
-  res.json({ success: true, techCoin: value });
-}));
+curatedLabelRoute('/curated/:mint/emerging-cult', 'emergingCult', 'setEmergingCult');
+curatedLabelRoute('/curated/:mint/tech-coin', 'techCoin', 'setTechCoin');
+// Memes with owned intellectual property (added 2026-12-13)
+curatedLabelRoute('/curated/:mint/ip-coin', 'ipCoin', 'setIpCoin');
 
 router.post('/curated/refresh', adminWriteLimiter, (req, res, next) => {
   // Bulk refresh can take >30s; extend timeout beyond the global 30s default

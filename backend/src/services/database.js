@@ -566,6 +566,7 @@ async function initializeDatabase() {
       -- runs from postinstall when DATABASE_URL is set at install time, so boot must not rely on it.
       ALTER TABLE curated_tokens ADD COLUMN IF NOT EXISTS is_emerging_cult BOOLEAN DEFAULT FALSE;
       ALTER TABLE curated_tokens ADD COLUMN IF NOT EXISTS is_tech_coin BOOLEAN DEFAULT FALSE;
+      ALTER TABLE curated_tokens ADD COLUMN IF NOT EXISTS is_ip_coin BOOLEAN DEFAULT FALSE;
 
       -- Prices 1, 7 and 30 days ago for the home table's 24h/7d/30d columns
       -- (services/priceChanges.js, refreshed by the refresh-curated-price-refs job)
@@ -1061,7 +1062,7 @@ async function getTopConvictionTokens(limit = 25, offset = 0, filters = {}) {
     WITH combined AS (
       SELECT t.mint_address, t.name, t.symbol, t.logo_uri, t.price, t.market_cap, t.volume_24h, t.price_change_24h,
              t.conviction_1m, t.conviction_data, t.conviction_sample_size, t.conviction_computed_at, t.pair_created_at,
-             c.mcap_at_added, c.mcap_ath, c.mcap_ath_at, c.is_emerging_cult, c.is_tech_coin,
+             c.mcap_at_added, c.mcap_ath, c.mcap_ath_at, c.is_emerging_cult, c.is_tech_coin, c.is_ip_coin,
              c.price_ref_1d, c.price_ref_7d, c.price_ref_30d, c.price_refs_at
       FROM tokens t
       INNER JOIN curated_tokens c ON c.mint_address = t.mint_address
@@ -1073,7 +1074,7 @@ async function getTopConvictionTokens(limit = 25, offset = 0, filters = {}) {
              COALESCE(t.logo_uri, NULL) AS logo_uri, t.price, t.market_cap, t.volume_24h, t.price_change_24h,
              COALESCE(t.conviction_1m, 0) AS conviction_1m,
              t.conviction_data, t.conviction_sample_size, t.conviction_computed_at, t.pair_created_at,
-             c.mcap_at_added, c.mcap_ath, c.mcap_ath_at, c.is_emerging_cult, c.is_tech_coin,
+             c.mcap_at_added, c.mcap_ath, c.mcap_ath_at, c.is_emerging_cult, c.is_tech_coin, c.is_ip_coin,
              c.price_ref_1d, c.price_ref_7d, c.price_ref_30d, c.price_refs_at
       FROM curated_tokens c
       LEFT JOIN tokens t ON t.mint_address = c.mint_address
@@ -3398,7 +3399,7 @@ async function getCuratedTokens() {
   if (!pool) return [];
   const result = await pool.query(`
     SELECT c.mint_address, c.banner_url, c.socials, c.dexscreener_updated_at, c.added_at,
-           c.mcap_at_added, c.mcap_ath, c.mcap_ath_at, c.is_emerging_cult, c.is_tech_coin,
+           c.mcap_at_added, c.mcap_ath, c.mcap_ath_at, c.is_emerging_cult, c.is_tech_coin, c.is_ip_coin,
            t.name, t.symbol, t.logo_uri
     FROM curated_tokens c
     LEFT JOIN tokens t ON t.mint_address = c.mint_address
@@ -3417,7 +3418,8 @@ async function getCuratedTokens() {
     mcapAth: row.mcap_ath != null ? parseFloat(row.mcap_ath) : null,
     mcapAthAt: row.mcap_ath_at,
     emergingCult: row.is_emerging_cult || false,
-    techCoin: row.is_tech_coin || false
+    techCoin: row.is_tech_coin || false,
+    ipCoin: row.is_ip_coin || false
   }));
 }
 
@@ -3425,7 +3427,7 @@ async function getCuratedToken(mintAddress) {
   if (!pool) return null;
   const result = await pool.query(`
     SELECT c.mint_address, c.banner_url, c.socials, c.dexscreener_updated_at, c.added_at,
-           c.mcap_at_added, c.mcap_ath, c.mcap_ath_at, c.is_emerging_cult, c.is_tech_coin,
+           c.mcap_at_added, c.mcap_ath, c.mcap_ath_at, c.is_emerging_cult, c.is_tech_coin, c.is_ip_coin,
            t.name, t.symbol, t.logo_uri
     FROM curated_tokens c
     LEFT JOIN tokens t ON t.mint_address = c.mint_address
@@ -3446,7 +3448,8 @@ async function getCuratedToken(mintAddress) {
     mcapAth: row.mcap_ath != null ? parseFloat(row.mcap_ath) : null,
     mcapAthAt: row.mcap_ath_at,
     emergingCult: row.is_emerging_cult || false,
-    techCoin: row.is_tech_coin || false
+    techCoin: row.is_tech_coin || false,
+    ipCoin: row.is_ip_coin || false
   };
 }
 
@@ -3619,6 +3622,17 @@ async function setTechCoin(mintAddress, value) {
   const result = await pool.query(`
     UPDATE curated_tokens
     SET is_tech_coin = $2
+    WHERE mint_address = $1
+    RETURNING *
+  `, [mintAddress, !!value]);
+  return result.rows[0] || null;
+}
+
+async function setIpCoin(mintAddress, value) {
+  if (!pool) return null;
+  const result = await pool.query(`
+    UPDATE curated_tokens
+    SET is_ip_coin = $2
     WHERE mint_address = $1
     RETURNING *
   `, [mintAddress, !!value]);
@@ -3911,6 +3925,7 @@ module.exports = {
   setCuratedTokenAth,
   setEmergingCult,
   setTechCoin,
+  setIpCoin,
   // Cultify burns
   recordCultifyBurn,
   hasCultifyAccess,

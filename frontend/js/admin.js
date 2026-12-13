@@ -595,12 +595,12 @@ const admin = {
 
   async loadCurated() {
     const tbody = document.getElementById('curated-table-body');
-    tbody.innerHTML = '<tr><td colspan="9" class="empty-msg">Loading...</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="10" class="empty-msg">Loading...</td></tr>';
     try {
       const data = await this.request('/api/admin/curated');
       const tokens = data.tokens || [];
       if (tokens.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="9" class="empty-msg">No curated tokens yet. Add one above.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="10" class="empty-msg">No curated tokens yet. Add one above.</td></tr>';
         return;
       }
       tbody.innerHTML = tokens.map(t => {
@@ -618,6 +618,7 @@ const admin = {
           : '<span style="color:var(--text-dim)">--</span>';
         const isEmerging = !!t.emergingCult;
         const isTech = !!t.techCoin;
+        const isIp = !!t.ipCoin;
         return `<tr>
           <td title="${name}">${displayName}</td>
           <td class="mono truncate" title="${mint}">${mint.slice(0, 6)}...${mint.slice(-4)}</td>
@@ -639,6 +640,11 @@ const admin = {
           <td>
             <button class="action-btn ${isTech ? 'success' : ''}" data-toggle-tech="${mint}" data-tech="${isTech}" title="Toggle Tech Coin label">
               🤖 ${isTech ? 'On' : 'Off'}
+            </button>
+          </td>
+          <td>
+            <button class="action-btn ${isIp ? 'success' : ''}" data-toggle-ip="${mint}" data-ip="${isIp}" title="Toggle IP label (meme with owned intellectual property)">
+              ©️ ${isIp ? 'On' : 'Off'}
             </button>
           </td>
           <td><button class="action-btn danger" data-remove-mint="${mint}">Remove</button></td>
@@ -669,8 +675,13 @@ const admin = {
       tbody.querySelectorAll('[data-toggle-tech]').forEach(btn => {
         btn.addEventListener('click', () => this.toggleTechCoin(btn.dataset.toggleTech, btn.dataset.tech === 'true', btn));
       });
+
+      // Bind IP toggle buttons
+      tbody.querySelectorAll('[data-toggle-ip]').forEach(btn => {
+        btn.addEventListener('click', () => this.toggleIpCoin(btn.dataset.toggleIp, btn.dataset.ip === 'true', btn));
+      });
     } catch (err) {
-      tbody.innerHTML = `<tr><td colspan="9" class="empty-msg">Error: ${this.esc(err.message)}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="10" class="empty-msg">Error: ${this.esc(err.message)}</td></tr>`;
     }
   },
 
@@ -761,6 +772,25 @@ const admin = {
       btn.textContent = `🤖 ${newValue ? 'On' : 'Off'}`;
       btn.classList.toggle('success', newValue);
       if (typeof toast !== 'undefined') toast.success(`Tech Coin label ${newValue ? 'enabled' : 'disabled'}`);
+    } catch (err) {
+      if (typeof toast !== 'undefined') toast.error(err.message || 'Failed to update label');
+    } finally {
+      btn.disabled = false;
+    }
+  },
+
+  async toggleIpCoin(mint, currentValue, btn) {
+    const newValue = !currentValue;
+    btn.disabled = true;
+    try {
+      await this.request(`/api/admin/curated/${encodeURIComponent(mint)}/ip-coin`, {
+        method: 'PATCH',
+        body: JSON.stringify({ ipCoin: newValue })
+      });
+      btn.dataset.ip = String(newValue);
+      btn.textContent = `©️ ${newValue ? 'On' : 'Off'}`;
+      btn.classList.toggle('success', newValue);
+      if (typeof toast !== 'undefined') toast.success(`IP label ${newValue ? 'enabled' : 'disabled'}`);
     } catch (err) {
       if (typeof toast !== 'undefined') toast.error(err.message || 'Failed to update label');
     } finally {

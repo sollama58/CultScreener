@@ -534,9 +534,10 @@ const tokenDetail = {
     const nameEl = document.getElementById('token-name');
     if (nameEl) nameEl.textContent = token.name || `${this.mint.slice(0, 4)}...${this.mint.slice(-4)}`;
 
-    // Emerging Cult / Tech Coin badges — inject/remove right after the token name h1
+    // Emerging Cult / Tech Coin / IP badges — inject/remove right after the token name h1. IP shows
+    // only here, not on the home board rows (owner's call, 2026-12-13).
     if (nameEl) {
-      nameEl.parentElement.querySelectorAll('.emerging-cult-badge, .tech-coin-detail-badge, .tp-age-badge').forEach(el => el.remove());
+      nameEl.parentElement.querySelectorAll('.emerging-cult-badge, .tech-coin-detail-badge, .ip-coin-detail-badge, .tp-age-badge').forEach(el => el.remove());
       // Insert in reverse visual order: each insertAdjacentElement('afterend') pushes
       // the previous one right, so the last-inserted badge appears first after the name.
       const ageShort = utils.formatAgeShort(token.pairCreatedAt);
@@ -547,6 +548,13 @@ const tokenDetail = {
         badge.title = `Token age ${utils.formatAge(token.pairCreatedAt)} · launched ${date}`;
         badge.innerHTML = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
         badge.append(ageShort);
+        nameEl.insertAdjacentElement('afterend', badge);
+      }
+      if (token.ipCoin) {
+        const badge = document.createElement('span');
+        badge.className = 'ip-coin-detail-badge';
+        badge.title = 'Meme with owned intellectual property';
+        badge.textContent = '©️ IP';
         nameEl.insertAdjacentElement('afterend', badge);
       }
       if (token.techCoin) {

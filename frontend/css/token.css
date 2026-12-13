@@ -389,7 +389,8 @@
   padding: 3px 10px;
 }
 .token-page .emerging-cult-badge,
-.token-page .tech-coin-detail-badge {
+.token-page .tech-coin-detail-badge,
+.token-page .ip-coin-detail-badge {
   gap: 4px;
   letter-spacing: 0;
   text-transform: none;
