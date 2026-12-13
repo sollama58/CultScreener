@@ -4,7 +4,7 @@
  */
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { renderCardSvg, cleanText } = require('./shareCard');
+const { renderCardSvg, cleanText, isEmergingCult } = require('./shareCard');
 
 const MINT = 'Foo1111111111111111111111111111111111111111';
 
@@ -65,4 +65,27 @@ test('a long name is fitted beside the price rather than running under it', () =
   const size = Number(/font-size="(\d+)" font-weight="800" fill="#f6f6f8">An Extremely/.exec(svg)[1]);
   assert.ok(size <= 64 && size >= 38);
   assert.match(svg, />An Extremely[^<]*…</);
+});
+
+test('a young token with low diamond hands is an Emerging Cult, not 0%', () => {
+  const DAY = 86400000;
+  const now = Date.parse('2026-12-13T12:00:00Z');
+  const ago = (d) => new Date(now - d * DAY);
+  assert.equal(isEmergingCult({ pairCreatedAt: ago(5), conviction: 0 }, now), true);
+  assert.equal(isEmergingCult({ pairCreatedAt: ago(5), conviction: null }, now), true);
+  assert.equal(isEmergingCult({ pairCreatedAt: ago(36).toISOString(), conviction: 9.6 }, now), true);
+  assert.equal(isEmergingCult({ pairCreatedAt: now - 20 * DAY, conviction: 3 }, now), true);
+  // Old enough, strong enough, or of unknown age: the percentage stands
+  assert.equal(isEmergingCult({ pairCreatedAt: ago(38), conviction: 0 }, now), false);
+  assert.equal(isEmergingCult({ pairCreatedAt: ago(20), conviction: 10 }, now), false);
+  assert.equal(isEmergingCult({ pairCreatedAt: null, conviction: 0 }, now), false);
+  assert.equal(isEmergingCult({ pairCreatedAt: 'not a date', conviction: 0 }, now), false);
+
+  const young = { name: 'Foo', symbol: 'FOO', conviction: 0, pairCreatedAt: new Date(Date.now() - 3 * DAY) };
+  const svg = renderCardSvg(young, MINT, null);
+  assert.match(svg, />Emerging Cult</);
+  assert.doesNotMatch(svg, />0%</);
+  const old = renderCardSvg({ ...young, pairCreatedAt: new Date(Date.now() - 90 * DAY) }, MINT, null);
+  assert.match(old, />0%</);
+  assert.doesNotMatch(old, /Emerging Cult/);
 });

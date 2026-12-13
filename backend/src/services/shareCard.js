@@ -101,6 +101,29 @@ function fmtCount(n) {
   return Math.round(n).toLocaleString('en-US');
 }
 
+// A token this young (a month and a week) with diamond hands this low is shown as an Emerging Cult
+// instead of its percentage (2026-12-13, owner's call). Diamond hands is the share of holders who
+// have held for a month or more, so a token under 30 days old reads 0% by construction and one just
+// past it reads a few percent: the number says the token is new, not that nobody holds it.
+const EMERGING_MAX_AGE_DAYS = 37;
+const EMERGING_MAX_CONVICTION = 10;
+const DAY_MS = 86400000;
+
+/**
+ * Whether the card and description say Emerging Cult rather than the diamond hands percentage.
+ * token: { pairCreatedAt, conviction }. A token of unknown age keeps its percentage.
+ */
+function isEmergingCult(token, now = Date.now()) {
+  const raw = token?.pairCreatedAt;
+  if (raw === null || raw === undefined || raw === '') return false;
+  const created = raw instanceof Date ? raw.getTime() : typeof raw === 'number' ? raw : Date.parse(raw);
+  if (!Number.isFinite(created) || created <= 0) return false;
+  const ageDays = (now - created) / DAY_MS;
+  if (ageDays < 0 || ageDays >= EMERGING_MAX_AGE_DAYS) return false;
+  const conviction = Number.isFinite(token.conviction) ? token.conviction : null;
+  return conviction === null || conviction < EMERGING_MAX_CONVICTION;
+}
+
 // Rough advance widths for Inter at 1px, for fitting text: no layout engine runs before librsvg.
 function textWidth(str, size, weight = 800) {
   let w = 0;
@@ -116,7 +139,8 @@ function textWidth(str, size, weight = 800) {
 
 /**
  * The card as an SVG string.
- * token: { name, symbol, price, marketCap, priceChange24h, conviction, holders } (any may be null)
+ * token: { name, symbol, price, marketCap, priceChange24h, conviction, holders, pairCreatedAt }
+ *   (any may be null)
  * images: { logo, hero } data: URIs (the round logo; the 1200xHERO_H strip across the top),
  *   either may be null. A string is taken as the logo, as before.
  */
@@ -129,7 +153,8 @@ function renderCardSvg(token, mint, images) {
   const mcap = fmtUsd(t.marketCap) || '--';
   const holders = fmtCount(t.holders) || '--';
   const change = Number.isFinite(t.priceChange24h) ? t.priceChange24h : null;
-  const conviction = Number.isFinite(t.conviction) ? Math.min(100, Math.max(0, Math.round(t.conviction))) : null;
+  const emerging = isEmergingCult(t);
+  const conviction = !emerging && Number.isFinite(t.conviction) ? Math.min(100, Math.max(0, Math.round(t.conviction))) : null;
 
   const changeText = change === null ? '' : `${change >= 0 ? '▲' : '▼'} ${Math.abs(change).toFixed(2)}%`;
   const up = change !== null && change >= 0;
@@ -171,9 +196,10 @@ function renderCardSvg(token, mint, images) {
 
   // Bottom stats: three columns under a hairline
   const statY = 548;
-  const col = (x, label, value, color) => `<text x="${x}" y="${statY - 38}" font-family="${FONT}" font-size="17" font-weight="700" fill="#7a7a84" letter-spacing="2">${label}</text>
-  <text x="${x}" y="${statY + 10}" font-family="${FONT}" font-size="40" font-weight="800" fill="${color}">${esc(value)}</text>`;
-  const convValue = conviction === null ? '--' : conviction + '%';
+  const col = (x, label, value, color, size = 40) => `<text x="${x}" y="${statY - 38}" font-family="${FONT}" font-size="17" font-weight="700" fill="#7a7a84" letter-spacing="2">${label}</text>
+  <text x="${x}" y="${statY + 10}" font-family="${FONT}" font-size="${size}" font-weight="800" fill="${color}">${esc(value)}</text>`;
+  const convValue = emerging ? 'Emerging Cult' : conviction === null ? '--' : conviction + '%';
+  // 40px "Emerging Cult" runs past the card's right margin; 32px fits the column
   const convBarX = 846 + textWidth(convValue, 40) + 22;
   const convBarW = Math.max(0, R - convBarX);
   const convBar = conviction === null || convBarW < 60 ? '' : `<rect x="${convBarX}" y="${statY - 12}" width="${convBarW}" height="12" rx="6" fill="rgba(255,255,255,0.08)"/>
@@ -228,7 +254,7 @@ function renderCardSvg(token, mint, images) {
   <line x1="56" y1="486" x2="${R}" y2="486" stroke="rgba(255,255,255,0.08)" stroke-width="2"/>
   ${col(56, 'MARKET CAP', mcap, '#f6f6f8')}
   ${col(450, 'HOLDERS', holders, '#f6f6f8')}
-  ${col(846, 'DIAMOND HANDS', convValue, convColor)}
+  ${col(846, 'DIAMOND HANDS', convValue, emerging ? '#ff7a45' : convColor, emerging ? 32 : 40)}
   ${convBar}
 
   <rect x="0" y="${HEIGHT - 8}" width="${WIDTH}" height="8" fill="#ff5722"/>
@@ -344,4 +370,4 @@ async function renderCardImage(token, mint) {
   return sharp(Buffer.from(svg)).flatten({ background: '#0a0a0d' }).jpeg({ quality: 88, mozjpeg: true, chromaSubsampling: '4:4:4' }).toBuffer();
 }
 
-module.exports = { renderCardSvg, renderCardImage, fetchLogoDataUri, cleanText, fmtPrice, fmtUsd, isAvailable: () => Boolean(sharp) };
+module.exports = { renderCardSvg, isEmergingCult, EMERGING_MAX_AGE_DAYS, EMERGING_MAX_CONVICTION, renderCardImage, fetchLogoDataUri, cleanText, fmtPrice, fmtUsd, isAvailable: () => Boolean(sharp) };

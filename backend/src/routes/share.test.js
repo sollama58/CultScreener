@@ -59,6 +59,15 @@ describe('share routes with a Postgres token row', () => {
     assert.deepStrictEqual(unhandled, []);
   });
 
+  test('a token under 37 days old with low diamond hands is an Emerging Cult, not 0%', async () => {
+    dbRow = { ...DB_ROW, conviction_1m: '0', pair_created_at: new Date(Date.now() - 10 * 86400000) };
+    const html = await (await fetch(`${base}/share/${MINT}`, { redirect: 'manual', signal: AbortSignal.timeout(5000) })).text();
+    assert.match(html, /MCap \$1\.23M \| Diamond Hands: Emerging Cult/);
+    assert.doesNotMatch(html, /Diamond Hands 0%/);
+    const svg = await (await fetch(`${base}/share/${MINT}/og-image.svg`, { signal: AbortSignal.timeout(5000) })).text();
+    assert.match(svg, />Emerging Cult</);
+  });
+
   test('/share/:mint/og-image.svg renders the card from string decimals', async () => {
     const res = await fetch(`${base}/share/${MINT}/og-image.svg`, { signal: AbortSignal.timeout(5000) });
     assert.strictEqual(res.status, 200);
