@@ -318,6 +318,30 @@ const shareSheet = (() => {
     return h2c;
   }
 
+  // html2canvas draws text cut off with no ellipsis ("31.32M (3.7%" under LOCKED, 2026-12),
+  // so in its cloned document every ellipsis text that overflows its box gets a smaller
+  // font until it fits. Pass as html2canvas's onclone; the page itself is not touched.
+  function fitOverflowingText(doc, root) {
+    const view = doc.defaultView;
+    const scope = root || doc.body;
+    if (!view || !scope) return;
+    const MIN_PX = 7;
+    for (const el of scope.querySelectorAll('*')) {
+      // text-overflow: ellipsis marks the one-line texts the page clips on purpose
+      if (view.getComputedStyle(el).textOverflow !== 'ellipsis' || !el.clientWidth) continue;
+      if (el.scrollWidth <= el.clientWidth) continue;
+      // Keep the line's height, so the tile keeps its size and its neighbours stay aligned
+      el.style.lineHeight = `${el.clientHeight}px`;
+      // A few passes: the width is not exactly proportional to the size (letter spacing, rounding)
+      for (let i = 0; i < 6 && el.scrollWidth > el.clientWidth; i++) {
+        const size = parseFloat(view.getComputedStyle(el).fontSize);
+        if (!(size > MIN_PX)) break;
+        const next = Math.max(MIN_PX, Math.floor(size * (el.clientWidth / el.scrollWidth) * 4) / 4);
+        el.style.fontSize = `${next < size ? next : size - 0.5}px`;
+      }
+    }
+  }
+
   // A logo as a data: URL, so html2canvas draws it without tainting the canvas
   async function logoDataUrl(src) {
     if (!src) return '';
@@ -339,5 +363,5 @@ const shareSheet = (() => {
     } catch { return ''; }
   }
 
-  return { open, tokenLink, filename, html2canvasLib, logoDataUrl, ICONS, _test: { filename } };
+  return { open, tokenLink, filename, html2canvasLib, logoDataUrl, fitOverflowingText, ICONS, _test: { filename } };
 })();

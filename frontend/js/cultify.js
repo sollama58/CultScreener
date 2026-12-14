@@ -1282,6 +1282,8 @@
         scale: 2,
         useCORS: true,
         logging: false,
+        // Long values ("152.76M (15.3%)") shrink to fit their tile instead of being cut off
+        onclone: (doc, el) => shareSheet.fitOverflowingText(doc, el),
       });
     } finally {
       restoreAll();
