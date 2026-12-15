@@ -134,7 +134,10 @@
 // Copy image, Download and Copy link - styles.css v33, home.css v11, kotp.js v10, kotpShot.js v4,
 // boardShot.js v3, homeBoard.js v5, chartShot.js v7, tokenDetail.js v47, tokenChart.js v14,
 // holderChart.js v10, holderBehavior.js v17, cultify.js v27.
-const CACHE_VERSION = 'holdex-v108';
+// v109: the holder stats share image is drawn on a fixed 1080x1350 canvas (new js/holdersShot.js)
+// instead of a screenshot of the section - shareSheet.js v2, tokenDetail.js v48, token.css v15,
+// cultify.js v28.
+const CACHE_VERSION = 'holdex-v109';
 // v86: token page keeps '--' for market data a price-only retry can't fill, and Circulating
 // subtracts locked and burn-wallet supply - tokenDetail.js v36.
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
@@ -147,20 +150,21 @@ const API_CACHE = `${CACHE_VERSION}-api`;
 const APP_SHELL = [
   '/css/styles.css?v=33',
   '/css/home.css?v=11',
-  '/css/token.css?v=14',
+  '/css/token.css?v=15',
   '/js/config.js?v=6',
   '/js/api.js?v=24',
   '/js/deviceLink.js?v=4',
   '/js/wallet.js?v=8',
   '/js/tokenTable.js?v=10',
-  '/js/shareSheet.js?v=1',
+  '/js/shareSheet.js?v=2',
   '/js/homeBoard.js?v=5',
   '/js/boardShot.js?v=3',
   '/js/kotpShot.js?v=4',
   '/js/kotp.js?v=10',
-  '/js/tokenDetail.js?v=47',
+  '/js/tokenDetail.js?v=48',
   '/js/chartDrawings.js?v=1',
   '/js/chartShot.js?v=7',
+  '/js/holdersShot.js?v=1',
   '/js/tokenChart.js?v=14',
   '/js/holderChart.js?v=10',
   '/js/holderBehavior.js?v=17',

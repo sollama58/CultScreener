@@ -1456,172 +1456,76 @@ const tokenDetail = {
     });
   },
 
-  // Screenshot of the holder analytics section, framed with the token's name and price
-  // (and the Holder Behavior stats when they are in): a canvas for the share sheet
+  // The holder analytics image (holdersShot.js): the section's tiles and bars, framed with the
+  // token's name and price (and the Holder Behavior stats when they are in), drawn at one fixed
+  // size whatever the screen: a canvas for the share sheet
   async _renderHolderAnalytics(preloadedHBData = null) {
     const graphic = document.getElementById('holders-graphic');
     if (!graphic) throw new Error('No holder analytics on this page');
 
-    // Elements we inject for the screenshot and remove after
-    const injected = [];
-    // Elements we hide during the screenshot and restore after
-    const hidden = [];
+    const t = this.token || {};
+    const priceChange = t.priceChange24h;
 
-    const hideEl = (el) => {
-      if (!el) return;
-      el._prevDisplay = el.style.display;
-      el.style.display = 'none';
-      hidden.push(el);
-    };
-    const restoreAll = () => {
-      hidden.forEach(el => { el.style.display = el._prevDisplay || ''; delete el._prevDisplay; });
-      hidden.length = 0;
-      injected.forEach(el => { if (el.parentNode) el.remove(); });
-      injected.length = 0;
-      graphic.style.padding = '';
-    };
-
-    try {
-      const html2canvas = await shareSheet.html2canvasLib();
-
-      const esc = (s) => utils.escapeHtml(s || '');
-      const tokenName = this.token?.name || '';
-      const tokenSymbol = this.token?.symbol || '';
-      const tokenPrice = this.token?.price ? utils.formatPrice(this.token.price, 6) : '';
-      const priceChange = this.token?.priceChange24h;
-      const priceChangeStr = typeof priceChange === 'number' ? `${priceChange >= 0 ? '+' : ''}${priceChange.toFixed(2)}%` : '';
-      const priceColor = priceChange >= 0 ? '#22c55e' : '#ef4444';
-
-      // The logo as a data URL so html2canvas can draw it without tainting the canvas
-      const logoEl = document.getElementById('token-logo');
-      const logoDataUrl = await shareSheet.logoDataUrl(logoEl && logoEl.src);
-
-      // If HB data wasn't preloaded, try a fast cached fetch (3s timeout, non-blocking)
-      let hbData = preloadedHBData;
-      if (!hbData) {
-        try {
-          const hbMap = JSON.parse(sessionStorage.getItem('hb_access') || '{}');
-          const hbToken = hbMap[this.mint];
-          const wa = (typeof wallet !== 'undefined' && wallet.connected) ? wallet.address : null;
-          // Only with an access token: a bare ?wallet= (no device-session header, no
-          // signature) is always refused 403 by the API, so it just burns rate limit
-          if (hbToken) {
-            const params = new URLSearchParams();
-            if (hbToken) params.set('token', hbToken);
-            if (wa) params.set('wallet', wa);
-            const ac = new AbortController();
-            const t = setTimeout(() => ac.abort(), 3000);
-            const r = await fetch(`${API_BASE_URL}/api/cultify/holder-behavior/analyze/${encodeURIComponent(this.mint)}?${params}`, { signal: ac.signal });
-            clearTimeout(t);
-            if (r.ok) { const d = await r.json(); if (d.status === 'done') hbData = d; }
-          }
-        } catch (_) {}
-      }
-
-      // Hide share button, refresh button, and timestamp from the screenshot
-      hideEl(document.getElementById('holders-share'));
-      hideEl(document.getElementById('holders-refresh'));
-      hideEl(document.getElementById('holders-updated'));
-
-      // Add padding to the graphic container for the screenshot
-      graphic.style.padding = '1.25rem';
-
-      // Colors for the injected parts come from the page's theme tokens, so the image
-      // matches whichever theme (dark or light) the visitor is looking at.
-      const rootCs = getComputedStyle(document.documentElement);
-      const tok = (name, fallback) => (rootCs.getPropertyValue(name) || '').trim() || fallback;
-      const C = {
-        ink: tok('--ink', '#f3f5fa'),
-        muted: tok('--muted', '#6f7789'),
-        border: tok('--border', 'rgba(255,255,255,0.07)'),
-        tile: tok('--surface-2', '#171a23'),
-        page: tok('--surface-solid', '#11131a'),
-        brand: tok('--brand-ink', '#c4825f'),
-      };
-
-      // 1. Header bar: logo + name + price
-      const header = document.createElement('div');
-      header.style.cssText = `display:flex;align-items:center;justify-content:space-between;gap:0.75rem;padding-bottom:0.85rem;margin-bottom:0.85rem;border-bottom:1px solid ${C.border};`;
-      header.innerHTML = `
-        <div style="display:flex;align-items:center;flex-wrap:wrap;gap:0.35rem 0.6rem;min-width:0;">
-          ${logoDataUrl ? `<img src="${logoDataUrl}" style="width:32px;height:32px;border-radius:50%;background:${C.tile};">` : ''}
-          <div>
-            <div style="font-size:1rem;font-weight:800;color:${C.ink};letter-spacing:-0.02em;line-height:1.2;">${esc(tokenName)}</div>
-            <div style="font-size:0.7rem;font-family:'JetBrains Mono',monospace;color:${C.muted};text-transform:uppercase;letter-spacing:0.04em;">${esc(tokenSymbol)}</div>
-          </div>
-          ${this.isKingOfPill() ? `<span style="display:inline-flex;align-items:center;gap:4px;margin-left:0.35rem;padding:2px 8px;border-radius:999px;font-size:0.68rem;font-weight:700;color:#fde68a;background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.45);white-space:nowrap;">💊 King of the Pill</span>` : ''}
-        </div>
-        <div style="text-align:right;flex:none;">
-          ${tokenPrice ? `<div style="font-size:1.1rem;font-weight:700;color:${C.ink};font-family:'JetBrains Mono',monospace;letter-spacing:-0.02em;">${esc(tokenPrice)}</div>` : ''}
-          ${priceChangeStr ? `<div style="font-size:0.75rem;font-weight:600;color:${priceColor};font-family:'JetBrains Mono',monospace;">${esc(priceChangeStr)}</div>` : ''}
-        </div>`;
-      graphic.insertBefore(header, graphic.firstChild);
-      injected.push(header);
-
-      // 2. Section title
-      const sectionTitle = document.createElement('div');
-      sectionTitle.style.cssText = `font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.07em;color:${C.muted};margin-bottom:0.6rem;`;
-      sectionTitle.textContent = this._dhMode === 'supply' ? 'CONVICTION · DIAMOND HANDS BY SUPPLY' : 'CONVICTION METRICS';
-      graphic.insertBefore(sectionTitle, header.nextSibling);
-      injected.push(sectionTitle);
-
-      // 3. If HB data is available, inject a Holder Behavior section above the watermark
-      if (hbData) {
-        const fmt = (ms) => {
-          if (!ms || ms <= 0) return '< 1m';
-          const d = Math.floor(ms / 86400000), h = Math.floor((ms % 86400000) / 3600000), m = Math.floor((ms % 3600000) / 60000);
-          if (d >= 1) return h > 0 ? `${d}d ${h}h` : `${d}d`;
-          if (h >= 1) return m > 0 ? `${h}h ${m}m` : `${h}h`;
-          return `${m}m`;
-        };
-        const avgHold = hbData.overallAvgHoldTimeMs ? fmt(hbData.overallAvgHoldTimeMs) : '—';
-        const statStyle = `background:${C.tile};border:1px solid ${C.border};border-radius:10px;padding:0.65rem 0.75rem;`;
-        const valStyle  = `font-size:1rem;font-weight:700;color:${C.ink};font-family:'JetBrains Mono',monospace;line-height:1.2;`;
-        const lblStyle  = `font-size:0.68rem;color:${C.muted};margin-top:0.2rem;`;
-        const hbSection = document.createElement('div');
-        hbSection.style.cssText = `margin-top:0.85rem;padding-top:0.85rem;border-top:1px solid ${C.border};`;
-        hbSection.innerHTML = `
-          <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.07em;color:${C.muted};margin-bottom:0.6rem;">HOLDER BEHAVIOR</div>
-          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:0.5rem;">
-            <div style="${statStyle}">
-              <div style="${valStyle}">${hbData.analyzedCount}/${hbData.holderCount}</div>
-              <div style="${lblStyle}">Holders analyzed</div>
-            </div>
-            <div style="${statStyle}">
-              <div style="${valStyle}">${(hbData.totalSwapsAnalyzed || 0).toLocaleString()}</div>
-              <div style="${lblStyle}">Swaps analyzed</div>
-            </div>
-            <div style="${statStyle}">
-              <div style="${valStyle};color:${C.brand};">${avgHold}</div>
-              <div style="${lblStyle}">Average Hold Time (all tokens)</div>
-            </div>
-          </div>`;
-        // .diamond-hands-footer is a child of .diamond-hands-section, not graphic —
-        // use its actual parent so insertBefore doesn't throw "not a child" error.
-        const dhFooter = graphic.querySelector('.diamond-hands-footer');
-        if (dhFooter) dhFooter.parentNode.insertBefore(hbSection, dhFooter);
-        else graphic.appendChild(hbSection);
-        injected.push(hbSection);
-      }
-
-      // 4. Show watermark for screenshot (hidden on normal page via CSS)
-      const watermark = graphic.querySelector('.diamond-hands-watermark');
-      if (watermark && getComputedStyle(watermark).display === 'none') watermark.style.display = 'inline-flex';
-
-      // useCORS, not allowTaint: one tainting image made toBlob() throw and the whole share fail
-      return await html2canvas(graphic, {
-        backgroundColor: C.page,
-        scale: 2,
-        useCORS: true,
-        logging: false,
-        // Long values ("152.76M (15.3%)") shrink to fit their tile instead of being cut off
-        onclone: (doc, el) => shareSheet.fitOverflowingText(doc, el),
-      });
-    } finally {
-      restoreAll();
-      const watermark = graphic.querySelector('.diamond-hands-watermark');
-      if (watermark) watermark.style.display = '';
+    // If HB data wasn't preloaded, try a fast cached fetch (3s timeout, non-blocking)
+    let hbData = preloadedHBData;
+    if (!hbData) {
+      try {
+        const hbMap = JSON.parse(sessionStorage.getItem('hb_access') || '{}');
+        const hbToken = hbMap[this.mint];
+        const wa = (typeof wallet !== 'undefined' && wallet.connected) ? wallet.address : null;
+        // Only with an access token: a bare ?wallet= (no device-session header, no
+        // signature) is always refused 403 by the API, so it just burns rate limit
+        if (hbToken) {
+          const params = new URLSearchParams();
+          if (hbToken) params.set('token', hbToken);
+          if (wa) params.set('wallet', wa);
+          const ac = new AbortController();
+          const timer = setTimeout(() => ac.abort(), 3000);
+          const r = await fetch(`${API_BASE_URL}/api/cultify/holder-behavior/analyze/${encodeURIComponent(this.mint)}?${params}`, { signal: ac.signal });
+          clearTimeout(timer);
+          if (r.ok) { const d = await r.json(); if (d.status === 'done') hbData = d; }
+        }
+      } catch (_) {}
     }
+
+    let hb = null;
+    if (hbData) {
+      const fmt = (ms) => {
+        if (!ms || ms <= 0) return '< 1m';
+        const d = Math.floor(ms / 86400000), h = Math.floor((ms % 86400000) / 3600000), m = Math.floor((ms % 3600000) / 60000);
+        if (d >= 1) return h > 0 ? `${d}d ${h}h` : `${d}d`;
+        if (h >= 1) return m > 0 ? `${h}h ${m}m` : `${h}h`;
+        return `${m}m`;
+      };
+      const brandInk = chartShot.draw.cssVar('--brand-ink', '#c4825f');
+      hb = [
+        { label: 'Holders analyzed', value: `${hbData.analyzedCount}/${hbData.holderCount}` },
+        { label: 'Swaps analyzed', value: (hbData.totalSwapsAnalyzed || 0).toLocaleString() },
+        { label: 'Average hold time (all tokens)', value: hbData.overallAvgHoldTimeMs ? fmt(hbData.overallAvgHoldTimeMs) : '—', color: brandInk },
+      ];
+    }
+
+    // The hero logo, then the raw logo through the image proxy (CORS, so the canvas exports)
+    const hero = document.getElementById('token-logo')?.getAttribute('src') || '';
+    const raw = t.logoUri || t.logoURI || t.logo || '';
+    const logos = [];
+    if (hero && !hero.startsWith('data:image/svg')) logos.push(hero);
+    if (raw && typeof utils !== 'undefined' && utils.proxyImageUrl) logos.push(utils.proxyImageUrl(raw));
+
+    const { metrics, dh } = holdersShot.fromGraphic(graphic);
+    return holdersShot.render({
+      token: { name: t.name || '', symbol: String(t.symbol || '').replace(/^\$/, '') },
+      logos,
+      kotp: this.isKingOfPill(),
+      price: t.price ? utils.formatPrice(t.price, 6) : '',
+      change: typeof priceChange === 'number'
+        ? { text: `${priceChange >= 0 ? '+' : ''}${priceChange.toFixed(2)}%`, color: priceChange >= 0 ? '#22c55e' : '#ef4444' }
+        : null,
+      title: this._dhMode === 'supply' ? 'Conviction · Diamond hands by supply' : 'Conviction metrics',
+      metrics,
+      dh,
+      hb,
+    });
   },
 
   // Load diamond hands distribution with polling

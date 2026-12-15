@@ -1206,90 +1206,24 @@
     });
   }
 
-  // The conviction section framed with the token's name and price: a canvas for the share sheet
+  // The conviction image (holdersShot.js): the section's tiles and bars framed with the token's
+  // name and price, drawn at one fixed size whatever the screen: a canvas for the share sheet
   async function renderCultifyAnalytics() {
     const graphic = document.getElementById('cultify-holders-graphic');
     if (!graphic) throw new Error('No conviction metrics on this page');
-
-    const injected = [];
-    const hidden = [];
-
-    const hideEl = (el) => {
-      if (!el) return;
-      el._prevDisplay = el.style.display;
-      el.style.display = 'none';
-      hidden.push(el);
-    };
-    const restoreAll = () => {
-      hidden.forEach(el => { el.style.display = el._prevDisplay || ''; delete el._prevDisplay; });
-      hidden.length = 0;
-      injected.forEach(el => { if (el.parentNode) el.remove(); });
-      injected.length = 0;
-      graphic.style.padding = '';
-    };
-
-    try {
-      const html2canvas = await shareSheet.html2canvasLib();
-
-      const esc = escapeHtml;
-      const tokenName = previewData?.name || '';
-      const tokenSymbol = previewData?.symbol || '';
-      const tokenPrice = previewData?.price ? utils.formatPrice(previewData.price, 6) : '';
-      const priceChange = previewData?.priceChange24h;
-      const priceChangeStr = typeof priceChange === 'number' ? `${priceChange >= 0 ? '+' : ''}${priceChange.toFixed(2)}%` : '';
-      const priceColor = priceChange >= 0 ? '#10b981' : '#ef4444';
-
-      // The logo as a data URL so html2canvas can draw it without tainting the canvas
-      const logoDataUrl = await shareSheet.logoDataUrl(previewData?.logo || defaultLogo);
-
-      // Hide share button from screenshot
-      hideEl(document.getElementById('cultify-share-wrap'));
-
-      graphic.style.padding = '1.25rem';
-
-      // Inject header: logo + name + price
-      const header = document.createElement('div');
-      header.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding-bottom:0.85rem;margin-bottom:0.85rem;border-bottom:1px solid rgba(255,255,255,0.06);';
-      header.innerHTML = `
-        <div style="display:flex;align-items:center;gap:0.6rem;">
-          ${logoDataUrl ? `<img src="${logoDataUrl}" style="width:32px;height:32px;border-radius:50%;background:#161719;">` : ''}
-          <div>
-            <div style="font-size:1rem;font-weight:800;color:#f0f0f2;letter-spacing:-0.02em;line-height:1.2;">${esc(tokenName)}</div>
-            <div style="font-size:0.7rem;font-family:'JetBrains Mono',monospace;color:#6b6b74;text-transform:uppercase;letter-spacing:0.04em;">${esc(tokenSymbol)}</div>
-          </div>
-        </div>
-        <div style="text-align:right;">
-          ${tokenPrice ? `<div style="font-size:1.1rem;font-weight:700;color:#f0f0f2;font-family:'JetBrains Mono',monospace;letter-spacing:-0.02em;">${esc(tokenPrice)}</div>` : ''}
-          ${priceChangeStr ? `<div style="font-size:0.75rem;font-weight:600;color:${priceColor};font-family:'JetBrains Mono',monospace;">${esc(priceChangeStr)}</div>` : ''}
-        </div>`;
-      graphic.insertBefore(header, graphic.firstChild);
-      injected.push(header);
-
-      // Inject section title
-      const sectionTitle = document.createElement('div');
-      sectionTitle.style.cssText = 'font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.07em;color:#6b6b74;margin-bottom:0.6rem;';
-      sectionTitle.textContent = 'CONVICTION METRICS';
-      graphic.insertBefore(sectionTitle, header.nextSibling);
-      injected.push(sectionTitle);
-
-      // Show watermark for screenshot
-      const watermark = graphic.querySelector('.diamond-hands-watermark');
-      if (watermark && getComputedStyle(watermark).display === 'none') watermark.style.display = 'inline-flex';
-
-      // useCORS, not allowTaint: one tainting image made toBlob() throw and the whole share fail
-      return await html2canvas(graphic, {
-        backgroundColor: '#060607',
-        scale: 2,
-        useCORS: true,
-        logging: false,
-        // Long values ("152.76M (15.3%)") shrink to fit their tile instead of being cut off
-        onclone: (doc, el) => shareSheet.fitOverflowingText(doc, el),
-      });
-    } finally {
-      restoreAll();
-      const watermark = graphic.querySelector('.diamond-hands-watermark');
-      if (watermark) watermark.style.display = '';
-    }
+    const priceChange = previewData?.priceChange24h;
+    const { metrics, dh } = holdersShot.fromGraphic(graphic);
+    return holdersShot.render({
+      token: { name: previewData?.name || '', symbol: String(previewData?.symbol || '').replace(/^\$/, '') },
+      logos: [previewData?.logo, defaultLogo],
+      price: previewData?.price ? utils.formatPrice(previewData.price, 6) : '',
+      change: typeof priceChange === 'number'
+        ? { text: `${priceChange >= 0 ? '+' : ''}${priceChange.toFixed(2)}%`, color: priceChange >= 0 ? '#22c55e' : '#ef4444' }
+        : null,
+      title: 'Conviction metrics',
+      metrics,
+      dh,
+    });
   }
 
   let diamondPollTimer = null;
