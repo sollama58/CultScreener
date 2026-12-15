@@ -1451,7 +1451,7 @@ const tokenDetail = {
       token: { name: t.name, symbol: t.symbol },
       link: this.shareLink(),
       text: `${sym} holder analytics on HolDEX`,
-      ratio: '4 / 5',
+      ratio: '1080 / 1000',
       opener: opener || document.getElementById('holders-share'),
     });
   },

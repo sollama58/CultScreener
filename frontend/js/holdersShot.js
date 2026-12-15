@@ -1,5 +1,8 @@
 // Holder stats share image (2026-12-15): the token page's conviction metrics (and Cultify's)
-// drawn on a fixed 1080x1350 canvas, the same picture on every screen.
+// drawn on a 1080px-wide canvas with a fixed layout, the same picture on every screen. Its
+// height follows only what the token has: a young token without the 3M-1yr bars, or without
+// Holder Behavior stats, gets a shorter image instead of stretched rows (about 1000px tall with
+// all nine bars; owner's call, 2026-12-15, a quarter shorter than the first 1350px cut).
 //
 // It replaced an html2canvas screenshot of the live section, which took the size and layout of
 // whatever screen it was on (two columns of tiles on a phone, four on a desktop, a different
@@ -11,8 +14,15 @@
 // exactly what the viewer sees, in the same colours. Uses chartShot.js's drawing helpers.
 const holdersShot = (() => {
   const W = 1080;
-  const H = 1350;
-  const P = 56;
+  const P = 44;
+  // Fixed row heights: the image grows or shrinks by whole rows, never by stretching them
+  const TILE_H = 100;
+  const TILE_GAP = 14;
+  const DH_HEAD = 92;
+  const DH_PITCH = 44;
+  const DH_PAD = 16;
+  const HB_H = 92;
+  let H = 0; // set per image by render()
   const INNER = W - P * 2;
 
   const d = () => chartShot.draw;
@@ -96,7 +106,7 @@ const holdersShot = (() => {
   // Logo, name, ticker and King of the Pill chip on the left; price and 24h change on the right
   function header(ctx, spec, logo, C) {
     const y = P;
-    const L = 72;
+    const L = 60;
     ctx.save();
     ctx.beginPath();
     ctx.arc(P + L / 2, y + L / 2, L / 2, 0, Math.PI * 2);
@@ -122,31 +132,31 @@ const holdersShot = (() => {
     let priceW = 0;
     const halfW = INNER / 2 - 40;
     if (spec.price) {
-      const t = fit(ctx, spec.price, halfW, { weight: 600, size: 36, min: 22, family: mono() });
+      const t = fit(ctx, spec.price, halfW, { weight: 600, size: 32, min: 20, family: mono() });
       ctx.fillStyle = C.ink;
-      ctx.fillText(t, W - P, y + 36);
+      ctx.fillText(t, W - P, y + 30);
       priceW = Math.max(priceW, ctx.measureText(t).width);
     }
     if (spec.change && spec.change.text) {
-      const t = fit(ctx, spec.change.text, halfW, { weight: 600, size: 22, min: 16, family: mono() });
+      const t = fit(ctx, spec.change.text, halfW, { weight: 600, size: 20, min: 14, family: mono() });
       ctx.fillStyle = spec.change.color || C.ink2;
-      ctx.fillText(t, W - P, y + 66);
+      ctx.fillText(t, W - P, y + 56);
       priceW = Math.max(priceW, ctx.measureText(t).width);
     }
 
     const tx = P + L + 20;
     const room = W - P - (priceW ? priceW + 32 : 0) - tx;
     ctx.textAlign = 'left';
-    const name = fit(ctx, spec.token.name || spec.token.symbol || 'Token', room, { weight: 700, size: 36, min: 24, family: font(), em: -0.02 });
+    const name = fit(ctx, spec.token.name || spec.token.symbol || 'Token', room, { weight: 700, size: 32, min: 22, family: font(), em: -0.02 });
     ctx.fillStyle = C.ink;
-    ctx.fillText(name, tx, y + 36);
+    ctx.fillText(name, tx, y + 30);
     spacing(ctx, 0);
 
     let sx = tx;
     if (spec.token.symbol) {
-      const sym = fit(ctx, `$${spec.token.symbol}`, room, { weight: 500, size: 20, min: 14, family: mono(), em: 0.04 });
+      const sym = fit(ctx, `$${spec.token.symbol}`, room, { weight: 500, size: 18, min: 13, family: mono(), em: 0.04 });
       ctx.fillStyle = C.muted;
-      ctx.fillText(sym, tx, y + 66);
+      ctx.fillText(sym, tx, y + 56);
       sx = tx + ctx.measureText(sym).width + 14;
       spacing(ctx, 0);
     }
@@ -157,7 +167,7 @@ const holdersShot = (() => {
       const cw = ctx.measureText(label).width + 24;
       if (cw <= tx + room - sx) {
         const ch = 28;
-        const cy = y + 66 - 20;
+        const cy = y + 56 - 20;
         d().roundRect(ctx, sx, cy, cw, ch, ch / 2);
         ctx.fillStyle = 'rgba(245, 158, 11, 0.16)';
         ctx.fill();
@@ -172,14 +182,14 @@ const holdersShot = (() => {
     }
 
     ctx.fillStyle = C.border;
-    ctx.fillRect(P, y + 100, INNER, 1.5);
-    return y + 101;
+    ctx.fillRect(P, y + 80, INNER, 1.5);
+    return y + 81;
   }
 
   function sectionTitle(ctx, text, y, C) {
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
-    const t = fit(ctx, String(text).toUpperCase(), INNER, { weight: 700, size: 17, min: 12, family: font(), em: 0.08 });
+    const t = fit(ctx, String(text).toUpperCase(), INNER, { weight: 700, size: 15, min: 11, family: font(), em: 0.08 });
     ctx.fillStyle = C.muted;
     ctx.fillText(t, P, y);
     spacing(ctx, 0);
@@ -234,13 +244,13 @@ const holdersShot = (() => {
         const maxW = w - 48;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'alphabetic';
-        const labelY = labelBelow ? y + h - 26 : y + 40;
-        const valueY = labelBelow ? y + 52 : y + h - 30;
+        const labelY = labelBelow ? y + h - 22 : y + 34;
+        const valueY = labelBelow ? y + 46 : y + h - 24;
         if (labelBelow) {
           ctx.fillStyle = C.muted;
           ctx.fillText(fit(ctx, it.label, maxW, { weight: 500, size: 16, min: 11, family: font() }), tx, labelY);
         } else {
-          const t = fit(ctx, String(it.label).toUpperCase(), maxW, { weight: 600, size: 15, min: 10, family: font(), em: 0.06 });
+          const t = fit(ctx, String(it.label).toUpperCase(), maxW, { weight: 600, size: 14, min: 10, family: font(), em: 0.06 });
           ctx.fillStyle = C.muted;
           ctx.fillText(t, tx, labelY);
           spacing(ctx, 0);
@@ -266,8 +276,8 @@ const holdersShot = (() => {
       setFont(ctx, 600, 16, font());
       const label = `By ${String(dh.mode).toLowerCase()}`;
       chipW = ctx.measureText(label).width + 32;
-      const ch = 34;
-      const cy = top + 28;
+      const ch = 30;
+      const cy = top + 22;
       d().roundRect(ctx, ix + iw - chipW, cy, chipW, ch, ch / 2);
       ctx.fillStyle = C.page;
       ctx.fill();
@@ -281,18 +291,17 @@ const holdersShot = (() => {
     }
     const headW = iw - (chipW ? chipW + 20 : 0);
     ctx.fillStyle = C.ink;
-    ctx.fillText(fit(ctx, dh.title || 'Diamond hands', headW, { weight: 700, size: 26, min: 18, family: font(), em: -0.01 }), ix, top + 56);
+    ctx.fillText(fit(ctx, dh.title || 'Diamond hands', headW, { weight: 700, size: 24, min: 17, family: font(), em: -0.01 }), ix, top + 46);
     spacing(ctx, 0);
     if (dh.sample) {
       ctx.fillStyle = C.muted;
-      ctx.fillText(fit(ctx, dh.sample, headW, { weight: 400, size: 18, min: 12, family: font() }), ix, top + 88);
+      ctx.fillText(fit(ctx, dh.sample, headW, { weight: 400, size: 16, min: 12, family: font() }), ix, top + 74);
     }
 
     const rows = dh.rows || [];
     if (!rows.length) return;
-    const rTop = top + 116;
-    const rBottom = bottom - 24;
-    const pitch = Math.min(76, (rBottom - rTop) / rows.length);
+    const rTop = top + DH_HEAD;
+    const pitch = DH_PITCH;
     const labelW = 70;
     const pctW = 78;
     const tx0 = ix + labelW + 20;
@@ -331,7 +340,7 @@ const holdersShot = (() => {
   }
 
   function footer(ctx, brand, C) {
-    const fy = H - P + 6;
+    const fy = H - 38;
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
     let x = P;
@@ -366,6 +375,22 @@ const holdersShot = (() => {
       d().loadImage(d().BRAND_ICON, false),
       fontsReady(),
     ]);
+    // Lay out top-down first: the canvas is as tall as what this token has to show
+    const metrics = spec.metrics || [];
+    const perRow = metrics.length <= 4 ? metrics.length : Math.ceil(metrics.length / Math.ceil(metrics.length / 4));
+    const tileRows = perRow ? Math.ceil(metrics.length / perRow) : 0;
+    const dh = spec.dh || {};
+    const nRows = (dh.rows || []).length;
+    const hb = spec.hb && spec.hb.length ? spec.hb : null;
+    const headerBottom = P + 81;
+    const tilesTop = headerBottom + 58;
+    const tilesBottom = tileRows ? tilesTop + tileRows * TILE_H + (tileRows - 1) * TILE_GAP : headerBottom + 20;
+    const dhTop = tilesBottom + 24;
+    const dhBottom = dhTop + DH_HEAD + nRows * DH_PITCH + (nRows ? DH_PAD : 0);
+    const hbTop = hb ? dhBottom + 56 : 0;
+    const contentBottom = hb ? hbTop + HB_H : dhBottom;
+    H = Math.ceil(contentBottom + 76);
+
     const C = palette();
     const c = document.createElement('canvas');
     c.width = W * scale;
@@ -374,22 +399,14 @@ const holdersShot = (() => {
     ctx.scale(scale, scale);
     background(ctx, C);
 
-    let y = header(ctx, spec, logo, C);
-    sectionTitle(ctx, spec.title || 'Conviction metrics', y + 52, C);
-    y = tiles(ctx, spec.metrics || [], y + 76, { h: 128, gap: 16, valueSize: 34 }, C);
-
-    // Bottom up: the footer, then the Holder Behavior tiles when there are any; the Diamond
-    // hands panel takes the height in between
-    let bottom = H - P - 40;
-    const hb = spec.hb && spec.hb.length ? spec.hb : null;
+    header(ctx, spec, logo, C);
+    sectionTitle(ctx, spec.title || 'Conviction metrics', headerBottom + 40, C);
+    tiles(ctx, metrics, tilesTop, { h: TILE_H, gap: TILE_GAP, valueSize: 30 }, C);
+    diamondHands(ctx, dh, dhTop, dhBottom, C);
     if (hb) {
-      const hbH = 108;
-      const hbTop = bottom - hbH;
-      tiles(ctx, hb, hbTop, { h: hbH, gap: 16, valueSize: 30, labelBelow: true }, C);
-      sectionTitle(ctx, 'Holder behavior', hbTop - 20, C);
-      bottom = hbTop - 56;
+      sectionTitle(ctx, 'Holder behavior', hbTop - 18, C);
+      tiles(ctx, hb, hbTop, { h: HB_H, gap: TILE_GAP, valueSize: 28, labelBelow: true }, C);
     }
-    diamondHands(ctx, spec.dh || {}, y + 28, bottom, C);
     footer(ctx, brand, C);
     return c;
   }
@@ -444,5 +461,5 @@ const holdersShot = (() => {
     };
   }
 
-  return { render, fromGraphic, W, H, _test: { fromGraphic } };
+  return { render, fromGraphic, W, _test: { fromGraphic } };
 })();
