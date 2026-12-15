@@ -1201,7 +1201,7 @@
       token: { name: previewData?.name, symbol: previewData?.symbol },
       link: shareSheet.tokenLink(mint),
       text: `${sym} conviction metrics on HolDEX`,
-      ratio: '4 / 5',
+      ratio: '1080 / 1000',
       opener,
     });
   }

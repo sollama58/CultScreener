@@ -137,7 +137,9 @@
 // v109: the holder stats share image is drawn on a fixed 1080x1350 canvas (new js/holdersShot.js)
 // instead of a screenshot of the section - shareSheet.js v2, tokenDetail.js v48, token.css v15,
 // cultify.js v28.
-const CACHE_VERSION = 'holdex-v109';
+// v110: the holder stats image is a quarter shorter and as tall as the bars the token has -
+// holdersShot.js v2, tokenDetail.js v49, cultify.js v29.
+const CACHE_VERSION = 'holdex-v110';
 // v86: token page keeps '--' for market data a price-only retry can't fill, and Circulating
 // subtracts locked and burn-wallet supply - tokenDetail.js v36.
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
@@ -161,10 +163,10 @@ const APP_SHELL = [
   '/js/boardShot.js?v=3',
   '/js/kotpShot.js?v=4',
   '/js/kotp.js?v=10',
-  '/js/tokenDetail.js?v=48',
+  '/js/tokenDetail.js?v=49',
   '/js/chartDrawings.js?v=1',
   '/js/chartShot.js?v=7',
-  '/js/holdersShot.js?v=1',
+  '/js/holdersShot.js?v=2',
   '/js/tokenChart.js?v=14',
   '/js/holderChart.js?v=10',
   '/js/holderBehavior.js?v=17',
