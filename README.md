@@ -32,7 +32,7 @@ the **King of the Pill**.
 
 ## Features
 
-| | |
+| Feature | What it does |
 |---|---|
 | 🏆 **Arcade home board** | Curated tokens in four lists (All, Tech, Emerging, IP), ranked by Diamond Hands score, ATH since listing, now vs listing, performance vs SOL, share held 3 months or longer, or holder count. Search and market-cap filters included. |
 | 👑 **King of the Pill** | Each day at 00:20 UTC the highest-scoring token takes the crown. The crown rotates on purpose: a reign lasts three to seven days, challengers must beat a decaying score, and ex-Kings sit out two weeks. |
@@ -133,7 +133,7 @@ Wallets supported: Phantom, Solflare, Backpack, Coinbase, Trust, Brave and Exodu
 │   ├── src/app.js         Express API
 │   ├── src/worker.js      BullMQ worker and Telegram bot
 │   ├── src/routes/        tokens, curated, cultify, share, public (/v1), admin, ...
-│   ├── src/services/      holder pipeline, Diamond Hands and King of the Pill scoring, data sources
+│   ├── src/services/      holder pipeline, scoring, data sources
 │   └── db/                init.sql and the migration runner
 ├── docs/images/           README screenshots
 ├── render.yaml            Every Render service, header and redirect
